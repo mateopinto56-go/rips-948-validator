@@ -1,0 +1,125 @@
+#!/usr/bin/env python3
+"""rips-948-validator: validate the structure of a Colombian RIPS JSON file (one invoice).
+
+  rips-948-validator FILE [--json] [--rules NAME]
+
+Rules live in rules/<NAME>.json (default: res-948-2026). Exit codes: 0 valid, 1 errors found, 2 usage or unreadable input.
+"""
+import argparse, json, re, sys
+from datetime import datetime
+from pathlib import Path
+
+RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
+DEFAULT_RULES = "res-948-2026"
+SECTIONS = ("consultas", "procedimientos", "urgencias", "hospitalizacion", "recienNacidos", "medicamentos", "otrosServicios")
+
+def parse_spec(spec):
+    """'C:0,19-25@dt' -> (type, [(lo, hi)] or None, flag)"""
+    spec, _, flag = spec.partition("@")
+    typ, size = spec.split(":")
+    if size == "*":
+        return typ, None, flag
+    ranges = []
+    for part in size.split(","):
+        lo, _, hi = part.partition("-")
+        ranges.append((int(lo), int(hi or lo)))
+    return typ, ranges, flag
+
+def check_value(v, spec):
+    """Return an error message for value v against spec, or None."""
+    typ, ranges, flag = parse_spec(spec)
+    nullable = ranges is None or any(lo == 0 for lo, _ in ranges)
+    if v is None:
+        return None if nullable else "no puede ser null"
+    if typ == "C":
+        if not isinstance(v, str):
+            return "debe ser cadena (entre comillas)"
+        size = len(v)
+    else:
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            return "debe ser numero (sin comillas)"
+        size = len(str(int(abs(v))))
+    if ranges is not None and not (v == "" and nullable) and not any(lo <= size <= hi for lo, hi in ranges):
+        return f"tamano {size} fuera de lo permitido ({spec.split(':')[1].split('@')[0]})"
+    if v == "":
+        return None
+    fmt = {"dt": "%Y-%m-%d %H:%M", "d": "%Y-%m-%d"}.get(flag)
+    if fmt:
+        try:
+            datetime.strptime(v, fmt)
+        except ValueError:
+            return "formato invalido, se espera " + ("AAAA-MM-DD HH:MM" if flag == "dt" else "AAAA-MM-DD")
+    return None
+
+def check_object(obj, fields, path, errors):
+    if not isinstance(obj, dict):
+        errors.append((path, "debe ser un objeto"))
+        return
+    for name, spec in fields.items():
+        if name not in obj:
+            errors.append((f"{path}.{name}", "campo obligatorio ausente"))
+            continue
+        msg = check_value(obj[name], spec)
+        if msg:
+            errors.append((f"{path}.{name}", msg))
+
+def check_array(items, fields, path, errors):
+    if not isinstance(items, list):
+        errors.append((path, "debe ser un arreglo"))
+        return
+    for i, item in enumerate(items):
+        check_object(item, fields, f"{path}[{i}]", errors)
+    for name, spec in fields.items():
+        if spec.endswith("@seq"):
+            got = [it.get(name) for it in items if isinstance(it, dict)]
+            if got and got != list(range(1, len(got) + 1)):
+                errors.append((f"{path}[].{name}", "debe iniciar en 1 y aumentar de uno en uno, sin repetidos"))
+
+def validate(doc, rules):
+    errors = []
+    if not isinstance(doc, dict):
+        return [("$", "la raiz debe ser un objeto")]
+    check_object(doc, rules["raiz"], "$", errors)
+    if "usuarios" not in doc:
+        errors.append(("$.usuarios", "campo obligatorio ausente"))
+    elif not isinstance(doc["usuarios"], list):
+        errors.append(("$.usuarios", "debe ser un arreglo"))
+    else:
+        check_array(doc["usuarios"], rules["usuarios"], "$.usuarios", errors)
+        for i, u in enumerate(doc["usuarios"]):
+            base = f"$.usuarios[{i}]"
+            svc = u.get("servicios") if isinstance(u, dict) else None
+            if not isinstance(svc, dict):
+                errors.append((f"{base}.servicios", "campo obligatorio ausente o no es objeto"))
+                continue
+            for s in SECTIONS:
+                if s in svc:
+                    check_array(svc[s], rules["servicios"][s], f"{base}.servicios.{s}", errors)
+    return errors
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(prog="rips-948-validator", description=__doc__.splitlines()[0])
+    ap.add_argument("file")
+    ap.add_argument("--json", action="store_true", help="machine-readable output")
+    ap.add_argument("--rules", default=DEFAULT_RULES, help="rules file name in rules/ (default %(default)s)")
+    a = ap.parse_args(argv)
+    try:
+        rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
+        doc = json.loads(Path(a.file).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    errors = validate(doc, rules)
+    if a.json:
+        print(json.dumps({"rules": rules["version"], "valid": not errors,
+                          "errors": [{"path": p, "message": m} for p, m in errors]}, ensure_ascii=False, indent=2))
+    elif errors:
+        for p, m in errors:
+            print(f"{p}: {m}")
+        print(f"{len(errors)} error(es) [{rules['version']}]")
+    else:
+        print(f"OK [{rules['version']}]")
+    return 1 if errors else 0
+
+if __name__ == "__main__":
+    sys.exit(main())
