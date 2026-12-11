@@ -1,0 +1,65 @@
+# rips-948-validator
+
+Validador de línea de comandos (Python 3.12, solo biblioteca estándar) para el **RIPS en JSON de una factura** según la Resolución 948 de 2026 del Ministerio de Salud y Protección Social de Colombia. Revisa la estructura antes de enviarla al validador oficial y te dice qué campo falla y dónde.
+
+English version: [README.en.md](README.en.md)
+
+## Pruébalo en un minuto
+
+```bash
+git clone https://github.com/mateopinto56-go/rips-948-validator.git
+cd rips-948-validator
+python3 bin/rips-948-validator examples/invalido.sintetico.json
+```
+
+Salida (resumen):
+
+```
+$.usuarios[0].fechaNacimiento: formato invalido, se espera AAAA-MM-DD
+$.usuarios[0].servicios.consultas[0].codPrestador: campo obligatorio ausente
+$.usuarios[0].servicios.consultas[0].codConsulta: tamano 4 fuera de lo permitido (6)
+7 error(es) [res-948-2026]
+```
+
+- Código de salida `0` si no hay errores, `1` si los hay, `2` si el archivo no se puede leer.
+- `--json` entrega el resultado en JSON para usarlo desde otro programa.
+- Los archivos de `examples/` son **sintéticos**: inventados, sin datos de personas reales.
+
+## Qué revisa
+
+Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`), cada elemento de `usuarios[]` y cada servicio de `servicios` (`consultas`, `procedimientos`, `urgencias`, `hospitalizacion`, `recienNacidos`, `medicamentos`, `otrosServicios`):
+
+- Campos obligatorios presentes (los campos que admiten vacío deben venir como `null`).
+- Tipo: cadena entre comillas (`C`) o número sin comillas (`N`).
+- Tamaño según la columna «Tamaño» del Documento Técnico 1 (por ejemplo `codConsulta` = 6, `codPrestador` = 12).
+- Fecha `AAAA-MM-DD` (`fechaNacimiento` del usuario) y fecha-hora `AAAA-MM-DD HH:MM`, y que sean fechas reales.
+- `consecutivo`: inicia en 1 y sube de uno en uno, sin repetidos, en `usuarios` y en cada arreglo de servicios.
+
+## Reglas por versión
+
+Las reglas viven en un solo archivo por versión del anexo: [`rules/res-948-2026.json`](rules/res-948-2026.json). Si el Ministerio publica una nueva versión del documento técnico, se agrega otro archivo en `rules/` y se elige con `--rules NOMBRE`. Cada archivo cita su fuente.
+
+## Fuente de la norma
+
+- Resolución 948 de 2026 (Minsalud, 14 de mayo de 2026): reglamenta el RIPS como soporte de la factura electrónica de venta en salud y deroga las Resoluciones 2275 de 2023, 558 y 1884 de 2024. Texto oficial: <https://www.minsalud.gov.co/Normatividad_Nuevo/Resolucion%20No%2000948%20de%202026.pdf>
+- Las reglas de este repositorio siguen el **Documento Técnico 1** incluido en ese PDF («Especificaciones técnicas de los campos de datos y las reglas de validación del RIPS como soporte de la FEV en salud», versión Lanzamiento, 29 de abril de 2026), sección 4 «Detalle de los datos de RIPS». El artículo 10 de la resolución indica que las actualizaciones se publican en <https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx>.
+- Resumen de la resolución (tercero): <https://www.cerlatam.com/normatividad/minsalud-resolucion-948-de-202614-may-2026/>
+- Norma anterior, solo como referencia histórica: Resolución 2275 de 2023, Anexo Técnico 1.
+
+## Límites
+
+- Valida estructura, no es el validador oficial. Solo el Mecanismo Único de Validación del Ministerio genera el CUV.
+- No revisa el contenido contra las tablas de referencia de SISPRO (tipos de documento, CIE-10/CIE-11, CUPS, códigos de habilitación) ni contra la factura electrónica XML.
+- No implementa las reglas de validación `RVG`/`RVC` de rechazo o notificación, ni sumas de valores: no están en una forma que se pueda verificar campo a campo aquí. Se registran como issues.
+- Los campos CIE-11, `codigoVIDA`, `vrDispensacion` y `numDocumentoIdentificacion` del recién nacido no se validan todavía. Los campos que no están en las reglas se ignoran.
+- Los tamaños numéricos cuentan los dígitos de la parte entera.
+- Los cambios del Documento Técnico 1 posteriores a su versión de lanzamiento se siguen como issues.
+
+## Pruebas
+
+```bash
+bash tests/run.sh
+```
+
+## ¿Lo quieres montado en tu consultorio?
+Si facturas como médico particular y quieres la receta electrónica y el RIPS listos sin pelear con el JSON, te lo instalamos: [abre una solicitud](https://github.com/mateopinto56-go/rips-948-validator/issues/new?labels=instalacion&title=Quiero%20instalarlo&utm_source=github&utm_campaign=rips-948-validator).
