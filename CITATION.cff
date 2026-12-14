@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+type: software
+title: "rips-948-validator"
+abstract: >-
+  Command-line validator for the per-invoice Colombian RIPS JSON under
+  Resolucion 948 de 2026.
+authors:
+  - family-names: "Pinto"
+    given-names: "Mateo"
+repository-code: "https://github.com/mateopinto56-go/rips-948-validator"
+license: "MIT"
