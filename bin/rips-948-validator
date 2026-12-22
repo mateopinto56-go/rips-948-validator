@@ -10,6 +10,7 @@ Rules live in rules/<NAME>.json (default: res-948-2026-v004; res-948-2026 is the
 """
 import argparse, json, math, re, sys, unicodedata
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
@@ -22,45 +23,53 @@ def has_invisible(v):
     return any(unicodedata.category(c) in ("Cc", "Cf") or c in INVISIBLE or "\ufe00" <= c <= "\ufe0f" for c in v)
 
 def parse_spec(spec):
-    """'C:0,19-25@dt' -> (type, [(lo, hi)] or None, flag)"""
+    """'C:0,19-25@dt' -> (type, [(lo, hi)] or None, None, flag); 'N:0-24(10,14)' -> ('N', [(0, 24)], (10, 14), '')"""
     spec, _, flag = spec.partition("@")
     typ, size = spec.split(":")
+    size, _, parts = size.partition("(")
+    decimals = tuple(map(int, parts.rstrip(")").split(","))) if parts else None
     if size == "*":
-        return typ, None, flag
+        return typ, None, decimals, flag
     ranges = []
     for part in size.split(","):
         lo, _, hi = part.partition("-")
         ranges.append((int(lo), int(hi or lo)))
-    return typ, ranges, flag
+    return typ, ranges, decimals, flag
 
 def check_value(v, spec):
     """Return an error message for value v against spec, or None."""
-    typ, ranges, flag = parse_spec(spec)
+    typ, ranges, decimals, flag = parse_spec(spec)
     nullable = ranges is None or any(lo == 0 for lo, _ in ranges)
     if v is None:
         return None if nullable else "no puede ser null"
     if typ == "C":
         if not isinstance(v, str):
             return "debe ser cadena (entre comillas)"
+        if any("\ud800" <= c <= "\udfff" for c in v):  # half of a pair, from an escape like \ud800
+            return "lleva un caracter Unicode incompleto"
         if v != v.strip():
             return "no debe llevar espacios de relleno"
         if not nullable and has_invisible(v):
             return "no debe llevar caracteres invisibles"
         size = len(v)
     else:
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)):
+        if isinstance(v, bool) or not isinstance(v, (int, Decimal)):  # a float here is NaN or infinity, see read_number
             return "debe ser numero (sin comillas)"
         if v < 0:
             return "no puede ser negativo"
-        if flag in ("pos", "posint") and v == 0:
+        if flag == "pos" and v == 0:
             return "debe ser mayor que cero"
-        if flag == "posint" and v != int(v):
+        if not decimals and v != int(v):
             return "debe ser un numero entero, sin fracciones"
         if flag[:1].isdigit():
             lo, hi = map(int, flag.split("-"))
             if not lo <= v <= hi:
                 return f"debe estar entre {lo} y {hi}"
-        size = len(str(int(abs(v))))
+        size = len(str(int(v)))
+        if decimals:
+            places = max(0, -v.as_tuple().exponent) if isinstance(v, Decimal) else 0  # as written: 0.50 has 2
+            if size > decimals[0] or places > decimals[1]:
+                return f"{size} cifras enteras y {places} decimales, se admiten hasta {decimals[0]} y {decimals[1]}"
     if ranges is not None and not (v == "" and nullable) and not any(lo <= size <= hi for lo, hi in ranges):
         return f"tamano {size} fuera de lo permitido ({spec.split(':')[1].split('@')[0]})"
     if v == "":
@@ -75,6 +84,13 @@ def check_value(v, spec):
         except ValueError:
             return "formato invalido, se espera " + ("AAAA-MM-DD HH:MM" if flag == "dt" else "AAAA-MM-DD")
     return None
+
+def read_number(text):
+    """Exact value of a JSON number with a point or an exponent: float rounds 5000.0000000000000001 to 5000.0."""
+    try:
+        return Decimal(text) if math.isfinite(float(text)) else math.inf
+    except ArithmeticError:  # the exponent does not fit in Decimal either
+        return math.nan
 
 def unique_keys(pairs):
     """json keeps only the last repeated key, so the earlier value would never be validated."""
@@ -171,7 +187,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
-        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
+        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys, parse_float=read_number)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
@@ -182,7 +198,7 @@ def main(argv=None):
     if a.json:
         print(json.dumps({"rules": rules["version"], "valid": not errors,
                           "errors": [{"path": p, "message": m} for p, m in errors],
-                          "warnings": [{"path": p, "message": m} for p, m in warnings]}, ensure_ascii=False, indent=2))
+                          "warnings": [{"path": p, "message": m} for p, m in warnings]}, indent=2))
     else:
         for p, m in errors:
             print(f"{p}: {m}")
@@ -192,4 +208,6 @@ def main(argv=None):
     return 1 if errors else 0
 
 if __name__ == "__main__":
+    if sys.stdout:  # None when closed; a key from the file may not fit in the console's encoding
+        sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())

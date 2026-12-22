@@ -1,4 +1,4 @@
-import json, re, subprocess, tempfile, unittest
+import json, os, re, subprocess, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -6,14 +6,14 @@ BIN = ROOT / "bin" / "rips-948-validator"
 EX = ROOT / "examples"
 FIRST = ("--rules", "res-948-2026")  # Documento Técnico 1, first version (29 April 2026); the default is version 004
 
-def run(*a):
-    return subprocess.run(["python3", str(BIN), *map(str, a)], capture_output=True, text=True)
+def run(*a, env=None):
+    return subprocess.run(["python3", str(BIN), *map(str, a)], capture_output=True, encoding="latin-1" if env else None, text=True, env=env)
 
-def run_text(text, *a, encoding="utf-8"):
+def run_text(text, *a, encoding="utf-8", env=None):
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "rips.json"
         f.write_text(text, encoding=encoding)
-        return run(f, *a)
+        return run(f, *a, env=env)
 
 class Validator(unittest.TestCase):
     def test_valid_example(self):
@@ -79,6 +79,25 @@ class Validator(unittest.TestCase):
             r = run_text(json.dumps(d).replace('"@"', value))
             self.assertEqual(r.returncode, 1, value + r.stderr)
             self.assertIn("$.usuarios[0].consecutivo: debe ser numero", r.stdout)
+
+    def test_keys_that_the_console_cannot_print_are_not_a_crash(self):
+        for key in ("\ud800", "\u00f1"):
+            d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+            d["usuarios"][0]["servicios"][key] = []
+            for codec in ("ascii", "cp1252", "utf-8"):
+                env = {**os.environ, "PYTHONIOENCODING": codec}
+                r = run_text(json.dumps(d), env=env)
+                self.assertEqual((r.returncode, r.stderr), (1, ""), codec)
+                self.assertIn("seccion desconocida", r.stdout)
+                r = run_text(json.dumps(d), "--json", env=env)
+                self.assertEqual((r.returncode, r.stderr), (1, ""), codec)
+                self.assertEqual(json.loads(r.stdout)["errors"][0]["path"], f"$.usuarios[0].servicios.{key}")
+
+    def test_half_a_unicode_character_is_an_error(self):
+        for value in ("\ud800" * 6, "89020\udfff"):
+            self.assertIn("codConsulta: lleva un caracter Unicode incompleto", self.check({"consultas": [self.consulta(codConsulta=value)]}))
+        self.assertIn("numAutorizacion: lleva un caracter", self.check({"consultas": [self.consulta(numAutorizacion="\ud800")]}))
+        self.assertIn("OK", self.check({"consultas": [self.consulta(numAutorizacion="\U0001f600")]}))  # a full pair in the file
 
     def test_unknown_service_section_is_an_error(self):
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
@@ -340,6 +359,47 @@ class Validator(unittest.TestCase):
                           self.check({"medicamentos": [self.medicamento(diasTratamiento=value)]}))
         for value in (1.0, 30, 365):
             self.assertIn("OK", self.check({"medicamentos": [self.medicamento(diasTratamiento=value)]}))
+
+    def with_number(self, section, name, text, *a):
+        """Errors for one record whose field is this number, written exactly like this in the file."""
+        record = {"consultas": self.consulta, "medicamentos": self.medicamento}.get(section, lambda **c: c)
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        d["usuarios"] = [{**d["usuarios"][0], "servicios": {section: [record(**{name: "@"})]}}]
+        r = run_text(json.dumps(d).replace('"@"', text), *a)
+        self.assertIn(r.returncode, (0, 1), r.stderr)
+        return r.stdout
+
+    def test_numbers_take_no_decimals(self):  # section 1.5: 1,105.13 "No es posible" in 0-11 and 1-11
+        for version in ("res-948-2026", "res-948-2026-v004"):
+            rules = json.loads((ROOT / "rules" / f"{version}.json").read_text(encoding="utf-8"))
+            fields = [(s, n) for s, f in rules["servicios"].items() for n, spec in f.items()
+                      if spec.startswith("N") and n != "concentracionMedicamento"]
+            self.assertEqual(len(fields), 27)
+            for section, name in fields:
+                self.assertIn(f"{section}[0].{name}: debe ser un numero entero", self.with_number(section, name, "328.7", "--rules", version))
+        for text in ("5000.50", "5000.0000000000000001", "1e-400", "50005e-1"):
+            self.assertIn("consultas[0].vrServicio: debe ser un numero entero", self.with_number("consultas", "vrServicio", text))
+
+    def test_concentration_has_up_to_10_whole_digits_and_14_decimals(self):  # field M10: 0-24 (10,14)
+        for text in ("0", "0.5", "10", "1234567890", "0.12345678901234", "1234567890.12345678901234", "5e-14", "1.5e3"):
+            self.assertIn("OK", self.with_number("medicamentos", "concentracionMedicamento", text), text)
+        self.assertIn("OK", self.with_number("medicamentos", "concentracionMedicamento", "null"))
+        for text, whole, places in (("12345678901", 11, 0), ("12345678901234", 14, 0), ("12345678901.5", 11, 1), ("0.123456789012345", 1, 15),
+                                    ("1234567890.123456789012345", 10, 15), ("5e-15", 1, 15), ("1e10", 11, 0)):
+            for a in ((), FIRST):
+                self.assertIn(f"medicamentos[0].concentracionMedicamento: {whole} cifras enteras y {places} decimales",
+                              self.with_number("medicamentos", "concentracionMedicamento", text, *a))
+
+    def test_whole_numbers_are_accepted_however_they_are_written(self):
+        for text in ("0", "0.0", "0e400", "5000", "5000.0", "5000.00", "5e3", "5E+3", "1.5e3", "50000e-1", "9999999999", "9999999999.0"):
+            self.assertIn("OK", self.with_number("consultas", "vrServicio", text), text)
+        self.assertIn("OK", self.with_number("medicamentos", "vrServicio", "999999999999999"))
+        self.assertIn("medicamentos[0].vrServicio: tamano 16", self.with_number("medicamentos", "vrServicio", "9999999999999999"))
+        self.assertIn("medicamentos[0].vrServicio: tamano 30", self.with_number("medicamentos", "vrServicio", "9" * 30 + ".0"))
+
+    def test_extreme_exponents_are_errors_not_a_crash(self):
+        for text in ("1e400", "1e" + "9" * 30, "1e-" + "9" * 30, "0." + "0" * 5000 + "1", "9" * 5000 + ".5"):
+            self.assertIn("consultas[0].vrServicio: debe ser", self.with_number("consultas", "vrServicio", text), text[:20])
 
     def test_invisible_characters_in_required_fields_are_errors(self):
         ok = {"consultas": [self.consulta()]}
