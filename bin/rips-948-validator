@@ -42,8 +42,10 @@ def check_value(v, spec):
             return "debe ser numero (sin comillas)"
         if v < 0:
             return "no puede ser negativo"
-        if flag == "pos" and v == 0:
+        if flag in ("pos", "posint") and v == 0:
             return "debe ser mayor que cero"
+        if flag == "posint" and v != int(v):
+            return "debe ser un numero entero, sin fracciones"
         size = len(str(int(abs(v))))
     if ranges is not None and not (v == "" and nullable) and not any(lo <= size <= hi for lo, hi in ranges):
         return f"tamano {size} fuera de lo permitido ({spec.split(':')[1].split('@')[0]})"

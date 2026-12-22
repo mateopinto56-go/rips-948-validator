@@ -254,6 +254,13 @@ class Validator(unittest.TestCase):
                       self.check({"medicamentos": [self.medicamento(diasTratamiento=0)]}))
         self.assertIn("OK", self.check({"medicamentos": [self.medicamento(diasTratamiento=1)]}))
 
+    def test_treatment_days_are_whole_days(self):  # field M15: no fractions, round up
+        for value in (0.5, 1.5, 30.25):
+            self.assertIn("medicamentos[0].diasTratamiento: debe ser un numero entero",
+                          self.check({"medicamentos": [self.medicamento(diasTratamiento=value)]}))
+        for value in (1.0, 30, 365):
+            self.assertIn("OK", self.check({"medicamentos": [self.medicamento(diasTratamiento=value)]}))
+
     def test_municipality_is_required_in_colombia(self):
         ok = {"consultas": [self.consulta()]}
         for empty in (None, ""):

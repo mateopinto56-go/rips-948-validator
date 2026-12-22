@@ -32,7 +32,7 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 - Campos presentes, incluidos los diagnósticos de egreso y de causa de muerte (los que admiten vacío pueden venir como `null`, que es lo que pide la norma; una cadena vacía `""` en los de tipo cadena da un aviso, no un error). Lo que falta por cubrir está en «Límites».
 - `codMunicipioResidencia` y `codZonaTerritorialResidencia` con valor si el país de residencia es Colombia (`170`), y `registroSIRAS` con valor si `tipoUsuario` es `10` y `null` en los demás casos.
 - Al menos un usuario, y al menos un registro de servicios por usuario (RVG03 y RVG07).
-- Tipo: cadena entre comillas (`C`) o número sin comillas (`N`). Ningún número puede ser negativo, y `cantidadMedicamento`, `cantidadOS` y `diasTratamiento` deben ser mayores que cero. La excepción es `cantidadMedicamento` en una preparación magistral (`tipoMedicamento` `03`), donde la norma pide 0 en todos los principios activos menos el primero.
+- Tipo: cadena entre comillas (`C`) o número sin comillas (`N`). Ningún número puede ser negativo, y `cantidadMedicamento`, `cantidadOS` y `diasTratamiento` deben ser mayores que cero. `diasTratamiento` va en días completos: la norma pide aproximar hacia arriba, no usar fracciones (campo M15). La excepción es `cantidadMedicamento` en una preparación magistral (`tipoMedicamento` `03`), donde la norma pide 0 en todos los principios activos menos el primero.
 - Ninguna cadena puede empezar ni terminar con espacios, ni estar hecha solo de espacios.
 - Tamaño según la columna «Tamaño» del Documento Técnico 1 (por ejemplo `codConsulta` = 6, `codPrestador` = 12). En `cantidadOS` y `numConsultasCPrenatal` la tabla da un solo número (5 y 2) y aquí se toma como máximo, porque la propia norma usa valores más cortos.
 - Fecha `AAAA-MM-DD` (`fechaNacimiento` del usuario) y fecha-hora `AAAA-MM-DD HH:MM`, y que sean fechas reales.
@@ -61,7 +61,6 @@ Las reglas viven en un solo archivo por versión del anexo: [`rules/res-948-2026
 - Los campos CIE-11, `codigoVIDA`, `vrDispensacion` y `numDocumentoIdentificacion` del recién nacido no se validan todavía. Los campos que no están en las reglas se ignoran.
 - Los tamaños numéricos cuentan los dígitos de la parte entera.
 - Las versiones posteriores del Documento Técnico 1 no están incorporadas.
-- `diasTratamiento` con decimales (por ejemplo, 0.5) no se informa como error.
 
 ## Pruebas
 
