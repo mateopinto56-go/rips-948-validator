@@ -261,6 +261,22 @@ class Validator(unittest.TestCase):
         for value in (1.0, 30, 365):
             self.assertIn("OK", self.check({"medicamentos": [self.medicamento(diasTratamiento=value)]}))
 
+    def test_invisible_characters_in_required_fields_are_errors(self):
+        ok = {"consultas": [self.consulta()]}
+        msg = "no debe llevar caracteres invisibles"
+        for char in "\u200b\u200d\u2060\ufeff\u00ad\u202e\u3164\u2800\ufe0f\0":
+            with self.subTest(char=f"U+{ord(char):04X}"):
+                self.assertIn(f"codConsulta: {msg}", self.check({"consultas": [self.consulta(codConsulta=char * 6)]}))
+                self.assertIn(f"codConsulta: {msg}", self.check({"consultas": [self.consulta(codConsulta="89020" + char)]}))
+                self.assertIn(f"codMunicipioResidencia: {msg}", self.check(ok, codMunicipioResidencia=char * 5))
+                self.assertIn(f"registroSIRAS: {msg}", self.check(ok, tipoUsuario="10", registroSIRAS=char))
+
+    def test_invisible_check_leaves_other_text_alone(self):
+        self.assertIn("OK", self.check({"consultas": [self.consulta(numDocumentoIdentificacion="\u00d1A\u00d1\u00c9-1 2")]}))
+        self.assertIn("OK", self.check({"medicamentos": [self.medicamento(nomTecnologiaSalud="Acido\u200b f\u00f3lico")]}))
+        self.assertIn("OK", self.check({"consultas": [self.consulta()]}, codPaisResidencia="724",
+                                       codMunicipioResidencia=None, codZonaTerritorialResidencia=None))
+
     def test_municipality_is_required_in_colombia(self):
         ok = {"consultas": [self.consulta()]}
         for empty in (None, ""):

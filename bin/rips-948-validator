@@ -5,13 +5,18 @@
 
 Rules live in rules/<NAME>.json (default: res-948-2026). Exit codes: 0 no errors (there may be warnings), 1 errors found, 2 usage or unreadable input.
 """
-import argparse, json, math, re, sys
+import argparse, json, math, re, sys, unicodedata
 from datetime import datetime
 from pathlib import Path
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
 DEFAULT_RULES = "res-948-2026"
 SECTIONS = ("consultas", "procedimientos", "urgencias", "hospitalizacion", "recienNacidos", "medicamentos", "otrosServicios")
+INVISIBLE = "\u034f\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0"  # blank, but Unicode files them as letters, marks or symbols
+
+def has_invisible(v):
+    """True if v has a control, format (U+200B, U+FEFF...), variation selector or blank filler character."""
+    return any(unicodedata.category(c) in ("Cc", "Cf") or c in INVISIBLE or "\ufe00" <= c <= "\ufe0f" for c in v)
 
 def parse_spec(spec):
     """'C:0,19-25@dt' -> (type, [(lo, hi)] or None, flag)"""
@@ -36,6 +41,8 @@ def check_value(v, spec):
             return "debe ser cadena (entre comillas)"
         if v != v.strip():
             return "no debe llevar espacios de relleno"
+        if not nullable and has_invisible(v):
+            return "no debe llevar caracteres invisibles"
         size = len(v)
     else:
         if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)):
@@ -120,6 +127,8 @@ def validate(doc, rules):
             for name, other, value in rules.get("obligatorio_si", []) if isinstance(u, dict) else []:
                 if u.get(other) == value and name in u and u[name] in (None, ""):
                     errors.append((f"{base}.{name}", f"obligatorio cuando {other} es {value}"))
+                elif u.get(other) == value and isinstance(u.get(name), str) and has_invisible(u[name]):
+                    errors.append((f"{base}.{name}", "no debe llevar caracteres invisibles"))
             for name, other, value in rules.get("null_si_no", []) if isinstance(u, dict) else []:
                 if other in u and u[other] != value and u.get(name) not in (None, ""):
                     errors.append((f"{base}.{name}", f"debe ser null cuando {other} no es {value}"))
