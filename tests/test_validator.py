@@ -1,4 +1,4 @@
-import json, subprocess, unittest
+import json, subprocess, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -7,6 +7,12 @@ EX = ROOT / "examples"
 
 def run(*a):
     return subprocess.run(["python3", str(BIN), *map(str, a)], capture_output=True, text=True)
+
+def run_text(text, encoding="utf-8"):
+    with tempfile.TemporaryDirectory() as tmp:
+        f = Path(tmp) / "rips.json"
+        f.write_text(text, encoding=encoding)
+        return run(f)
 
 class Validator(unittest.TestCase):
     def test_valid_example(self):
@@ -45,6 +51,10 @@ class Validator(unittest.TestCase):
 
     def test_unknown_rules(self):
         self.assertEqual(run(EX / "valido.sintetico.json", "--rules", "nope").returncode, 2)
+
+    def test_file_with_utf8_bom_is_read(self):
+        r = run_text((EX / "valido.sintetico.json").read_text(encoding="utf-8"), encoding="utf-8-sig")
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
 if __name__ == "__main__":
     unittest.main()

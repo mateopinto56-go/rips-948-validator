@@ -105,7 +105,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
-        doc = json.loads(Path(a.file).read_text(encoding="utf-8"))
+        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"))
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
