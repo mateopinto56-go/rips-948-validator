@@ -8,11 +8,11 @@ EX = ROOT / "examples"
 def run(*a):
     return subprocess.run(["python3", str(BIN), *map(str, a)], capture_output=True, text=True)
 
-def run_text(text, encoding="utf-8"):
+def run_text(text, *a, encoding="utf-8"):
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "rips.json"
         f.write_text(text, encoding=encoding)
-        return run(f)
+        return run(f, *a)
 
 class Validator(unittest.TestCase):
     def test_valid_example(self):
@@ -85,6 +85,188 @@ class Validator(unittest.TestCase):
         r = run_text(text.replace('"consultas":', '"consultas": [{}], "consultas":', 1))
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn("clave repetida en el JSON: 'consultas'", r.stderr)
+
+    def check(self, servicios, **usuario):
+        """Errors for the valid example reduced to one user with these services. All data is invented."""
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        u = {**d["usuarios"][0], "codZonaTerritorialResidencia": "01", "registroSIRAS": None, **usuario}
+        d["usuarios"] = [{**u, "servicios": servicios}]
+        return self.errors(d)
+
+    def errors(self, d):
+        r = run_text(json.dumps(d))
+        self.assertIn(r.returncode, (0, 1), r.stderr)
+        return r.stdout
+
+    def consulta(self, **changes):
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        return {**d["usuarios"][0]["servicios"]["consultas"][0], "codServicio": 328, **changes}
+
+    def test_discharge_and_death_fields_are_required(self):
+        egreso = {"codDiagnosticoPrincipalE": "K359", "codDiagnosticoRelacionadoE1": None,
+                  "codDiagnosticoRelacionadoE2": None, "codDiagnosticoRelacionadoE3": None,
+                  "codDiagnosticoCausaMuerte": None}
+        urgencias = {"codPrestador": "110000000001", "fechaInicioAtencion": "2026-06-10 09:30",
+                     "causaMotivoAtencion": "38", "codDiagnosticoPrincipal": "K359",
+                     "condicionDestinoUsuarioEgreso": "01", "fechaEgreso": "2026-06-10 18:00", "consecutivo": 1}
+        nacido = {"codPrestador": "110000000001", "tipoDocumentoIdentificacion": "CN",
+                  "numDocumentoIdentificacion": "3000000003", "fechaNacimiento": "2026-06-10 09:30",
+                  "edadGestacional": 39, "numConsultasCPrenatal": 6, "codSexoBiologico": "02", "peso": 3100,
+                  "condicionDestinoUsuarioEgreso": "01", "fechaEgreso": "2026-06-11 09:30", "consecutivo": 1}
+        cases = {
+            "urgencias": (urgencias, egreso),
+            "hospitalizacion": ({**urgencias, "viaIngresoServicioSalud": "02", "numAutorizacion": None},
+                                {**egreso, "codComplicacion": None}),
+            "recienNacidos": (nacido, {"codDiagnosticoPrincipal": "P599", "codDiagnosticoCausaMuerte": None}),
+        }
+        for section, (base, new) in cases.items():
+            self.assertIn("OK", self.check({section: [{**base, **new}]}))
+            out = self.check({section: [base]})
+            for name in new:
+                self.assertIn(f"{section}[0].{name}: campo obligatorio ausente", out)
+            main = "codDiagnosticoPrincipal" if section == "recienNacidos" else "codDiagnosticoPrincipalE"
+            self.assertIn(f"{section}[0].{main}: no puede ser null",
+                          self.check({section: [{**base, **new, main: None}]}))
+
+    def test_user_zone_and_siras(self):
+        ok = {"consultas": [self.consulta()]}
+        self.assertIn("OK", self.check(ok))
+        self.assertIn("OK", self.check(ok, codPaisResidencia="724", codZonaTerritorialResidencia=None))
+        self.assertIn("OK", self.check(ok, tipoUsuario="10", registroSIRAS="SINTETICO1"))
+        for empty in (None, ""):
+            self.assertIn("codZonaTerritorialResidencia: obligatorio cuando codPaisResidencia es 170",
+                          self.check(ok, codZonaTerritorialResidencia=empty))
+            self.assertIn("registroSIRAS: obligatorio cuando tipoUsuario es 10",
+                          self.check(ok, tipoUsuario="10", registroSIRAS=empty))
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        for name in ("codZonaTerritorialResidencia", "registroSIRAS"):
+            d["usuarios"][0].pop(name, None)
+            self.assertIn(f"$.usuarios[0].{name}: campo obligatorio ausente", self.errors(d))
+
+    def test_no_users_or_no_services_is_an_error(self):
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        d["usuarios"] = []
+        self.assertIn("$.usuarios: no hay usuarios", self.errors(d))
+        for servicios in ({}, {"consultas": []}, {"consultas": [], "urgencias": []}):
+            self.assertIn("$.usuarios[0].servicios: debe tener al menos un registro", self.check(servicios))
+
+    def test_negative_numbers_and_zero_quantities_are_errors(self):
+        out = self.check({"consultas": [self.consulta(vrServicio=-5000, valorPagoModerador=-0.5)]})
+        self.assertIn("consultas[0].vrServicio: no puede ser negativo", out)
+        self.assertIn("consultas[0].valorPagoModerador: no puede ser negativo", out)
+        self.assertIn("OK", self.check({"consultas": [self.consulta(vrServicio=0)]}))
+        for section, name in (("medicamentos", "cantidadMedicamento"), ("otrosServicios", "cantidadOS")):
+            self.assertIn(f"{section}[0].{name}: no puede ser negativo", self.check({section: [{name: -3}]}))
+            self.assertIn(f"{section}[0].{name}: debe ser mayor que cero", self.check({section: [{name: 0}]}))
+
+    def medicamento(self, **changes):
+        return {"codPrestador": "110000000001", "idMIPRES": None, "fechaDispensAdmon": "2026-06-10 09:30",
+                "codDiagnosticoPrincipal": "K469", "codDiagnosticoRelacionado": None, "tipoMedicamento": "03",
+                "codTecnologiaSalud": None, "nomTecnologiaSalud": "PRINCIPIO INVENTADO", "concentracionMedicamento": 10,
+                "unidadMedida": 1, "formaFarmaceutica": "123456", "unidadMinDispensa": 1, "cantidadMedicamento": 10,
+                "diasTratamiento": 5, "tipoDocumentoIdentificacion": None, "numDocumentoIdentificacion": None,
+                "vrUnitMedicamento": 0, "vrServicio": 0, "conceptoRecaudo": "05", "valorPagoModerador": 0,
+                "numFEVPagoModerador": None, "consecutivo": 1, **changes}
+
+    def test_zero_quantity_only_in_compounded_medicines(self):
+        first = self.medicamento()
+        self.assertIn("OK", self.check({"medicamentos": [first, self.medicamento(cantidadMedicamento=0, consecutivo=2)]}))
+        for tipo in ("01", "02", "04", None):
+            self.assertIn("medicamentos[0].cantidadMedicamento: debe ser mayor que cero",
+                          self.check({"medicamentos": [self.medicamento(cantidadMedicamento=0, tipoMedicamento=tipo)]}))
+        for value, msg in ((-1, "no puede ser negativo"), (None, "no puede ser null"), (False, "debe ser numero")):
+            self.assertIn(f"medicamentos[0].cantidadMedicamento: {msg}",
+                          self.check({"medicamentos": [self.medicamento(cantidadMedicamento=value)]}))
+
+    def test_other_services_quantity_has_1_to_5_digits(self):
+        base = {"codPrestador": "110000000001", "numAutorizacion": None, "idMIPRES": None,
+                "fechaSuministroTecnologia": "2026-06-10 09:30", "tipoOS": "01", "codTecnologiaSalud": "T2387G",
+                "nomTecnologiaSalud": "Dispositivo", "tipoDocumentoIdentificacion": None,
+                "numDocumentoIdentificacion": None, "vrUnitOS": 0, "vrServicio": 0, "conceptoRecaudo": "05",
+                "valorPagoModerador": 0, "numFEVPagoModerador": None, "consecutivo": 1}
+        for value in (1, 5, 116, 12345):
+            self.assertIn("OK", self.check({"otrosServicios": [{**base, "cantidadOS": value}]}))
+        self.assertIn("otrosServicios[0].cantidadOS: tamano 6",
+                      self.check({"otrosServicios": [{**base, "cantidadOS": 123456}]}))
+
+    def test_prenatal_visits_have_1_or_2_digits(self):
+        for value in (0, 2, 15):
+            self.assertNotIn("numConsultasCPrenatal", self.check({"recienNacidos": [{"numConsultasCPrenatal": value}]}))
+        self.assertIn("numConsultasCPrenatal: tamano 3",
+                      self.check({"recienNacidos": [{"numConsultasCPrenatal": 100}]}))
+
+    def test_siras_must_be_null_unless_user_type_is_10(self):
+        ok = {"consultas": [self.consulta()]}
+        for tipo in ("01", "14"):
+            self.assertIn("$.usuarios[0].registroSIRAS: debe ser null cuando tipoUsuario no es 10",
+                          self.check(ok, tipoUsuario=tipo, registroSIRAS="SINTETICO1"))
+        out = self.check(ok, registroSIRAS="")
+        self.assertIn("registroSIRAS: aviso", out)
+        self.assertIn("OK", out)
+
+    def test_service_code_has_3_or_4_digits(self):
+        for value in (1, 12, 12345, None):
+            self.assertIn("consultas[0].codServicio: ", self.check({"consultas": [self.consulta(codServicio=value)]}))
+            self.assertIn("procedimientos[0].codServicio: ", self.check({"procedimientos": [{"codServicio": value}]}))
+        for value in (328, 1101):
+            self.assertIn("OK", self.check({"consultas": [self.consulta(codServicio=value)]}))
+
+    def test_every_field_cites_the_norm(self):
+        rules = json.loads((ROOT / "rules" / "res-948-2026.json").read_text(encoding="utf-8"))
+        cited = rules.get("fuente_campos", {})
+        sections = {"raiz": rules["raiz"], "usuarios": rules["usuarios"], **rules["servicios"]}
+        self.assertEqual(set(cited), {f"{s}.{name}" for s, fields in sections.items() for name in fields})
+        for path, source in cited.items():
+            self.assertRegex(source, r"^seccion 4\.\d(\.\d)?, campo [A-Z]\d\d, pag\. \d+", path)
+
+    def test_empty_string_is_a_warning_not_an_error(self):
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        self.assertNotIn("aviso", self.errors(d))
+        d["tipoNota"] = d["numNota"] = ""
+        c = d["usuarios"][0]["servicios"]["consultas"][0]
+        c["codDiagnosticoRelacionado1"] = c["numFEVPagoModerador"] = ""
+        paths = ["$.tipoNota", "$.numNota", "$.usuarios[0].servicios.consultas[0].codDiagnosticoRelacionado1",
+                 "$.usuarios[0].servicios.consultas[0].numFEVPagoModerador"]
+        r = run_text(json.dumps(d))
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("OK", r.stdout)
+        for p in paths:
+            self.assertIn(f"{p}: aviso: ", r.stdout)
+        out = json.loads(run_text(json.dumps(d), "--json").stdout)
+        self.assertTrue(out["valid"])
+        self.assertEqual(out["errors"], [])
+        self.assertEqual([w["path"] for w in out.get("warnings", [])], paths)
+        c["codConsulta"] = ""  # required: still an error, never a warning
+        r = run_text(json.dumps(d))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertNotIn("codConsulta: aviso", r.stdout)
+
+    def test_padding_spaces_are_errors(self):
+        ok = {"consultas": [self.consulta()]}
+        msg = "no debe llevar espacios de relleno"
+        for value in ("     ", "8902 ", " 8902", "\t\n\t\n\t"):
+            self.assertIn(f"codMunicipioResidencia: {msg}", self.check(ok, codMunicipioResidencia=value))
+        self.assertIn(f"registroSIRAS: {msg}", self.check(ok, tipoUsuario="10", registroSIRAS=" "))
+        self.assertIn(f"codConsulta: {msg}", self.check({"consultas": [self.consulta(codConsulta="8902  ")]}))
+
+    def test_treatment_days_start_at_1(self):
+        self.assertIn("medicamentos[0].diasTratamiento: debe ser mayor que cero",
+                      self.check({"medicamentos": [self.medicamento(diasTratamiento=0)]}))
+        self.assertIn("OK", self.check({"medicamentos": [self.medicamento(diasTratamiento=1)]}))
+
+    def test_municipality_is_required_in_colombia(self):
+        ok = {"consultas": [self.consulta()]}
+        for empty in (None, ""):
+            out = self.check(ok, codMunicipioResidencia=empty)
+            self.assertIn("codMunicipioResidencia: obligatorio cuando codPaisResidencia es 170", out)
+            self.assertNotIn("aviso", out)  # do not suggest null where null is rejected
+        self.assertIn("OK", self.check(ok, codPaisResidencia="724", codMunicipioResidencia=None,
+                                       codZonaTerritorialResidencia=None))
+
+    def test_valid_example_has_no_repeated_users(self):
+        users = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))["usuarios"]
+        ids = {(u["tipoDocumentoIdentificacion"], u["numDocumentoIdentificacion"]) for u in users}
+        self.assertEqual(len(ids), len(users))  # RVG12
 
 if __name__ == "__main__":
     unittest.main()

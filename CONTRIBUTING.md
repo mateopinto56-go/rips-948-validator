@@ -24,7 +24,7 @@ The same command runs in CI on every pull request.
 
 ## Changing a rule
 
-Every rule in `rules/*.json` must cite the page or table of the official technical document it comes from (see `fuente` in the file). Do not add a rule you cannot source. When the Ministry publishes a new annex version, add a new file in `rules/` instead of editing the old one, and add a test.
+Every rule in `rules/*.json` must cite the page of the official technical document it comes from (see `fuente_campos` in the file; `fuente` names the document and its version). Do not add a rule you cannot source. When the Ministry publishes a new annex version, add a new file in `rules/` instead of editing the old one, and add a test.
 
 ## Data
 
