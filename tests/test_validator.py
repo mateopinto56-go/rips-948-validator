@@ -46,6 +46,14 @@ class Validator(unittest.TestCase):
         self.assertEqual(r.returncode, 1)
         self.assertIn("no puede ser null", r.stdout)
 
+    def test_dates_with_spaces_or_wide_digits_are_errors(self):
+        import runpy
+        check = runpy.run_path(str(Path(__file__).resolve().parent.parent / "bin" / "rips-948-validator"))["check_value"]
+        for value, spec in (("2026-01- 5", "C:10@d"), ("\uff12\uff10\uff12\uff16-01-05", "C:10@d"),
+                            ("2026-1-5  09:30", "C:16@dt"), ("2026-01-05\n09:30", "C:16@dt")):
+            self.assertIsNotNone(check(value, spec), repr(value))
+        self.assertIsNone(check("2026-01-05 09:30", "C:16@dt"))
+
     def test_unreadable_input(self):
         self.assertEqual(run("no-existe.json").returncode, 2)
 
