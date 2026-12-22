@@ -54,6 +54,15 @@ def check_value(v, spec):
             return "formato invalido, se espera " + ("AAAA-MM-DD HH:MM" if flag == "dt" else "AAAA-MM-DD")
     return None
 
+def unique_keys(pairs):
+    """json keeps only the last repeated key, so the earlier value would never be validated."""
+    obj = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"clave repetida en el JSON: {k!r}")
+        obj[k] = v
+    return obj
+
 def check_object(obj, fields, path, errors):
     if not isinstance(obj, dict):
         errors.append((path, "debe ser un objeto"))
@@ -111,7 +120,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
-        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"))
+        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

@@ -80,5 +80,11 @@ class Validator(unittest.TestCase):
         self.assertEqual(r.returncode, 1, r.stdout)
         self.assertIn("$.usuarios[0].servicios.Consultas: seccion desconocida", r.stdout)
 
+    def test_repeated_key_is_rejected(self):
+        text = (EX / "valido.sintetico.json").read_text(encoding="utf-8")
+        r = run_text(text.replace('"consultas":', '"consultas": [{}], "consultas":', 1))
+        self.assertEqual(r.returncode, 2, r.stdout)
+        self.assertIn("clave repetida en el JSON: 'consultas'", r.stderr)
+
 if __name__ == "__main__":
     unittest.main()
