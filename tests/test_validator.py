@@ -56,5 +56,14 @@ class Validator(unittest.TestCase):
         r = run_text((EX / "valido.sintetico.json").read_text(encoding="utf-8"), encoding="utf-8-sig")
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    def test_nan_and_infinity_are_errors_not_a_crash(self):
+        text = (EX / "valido.sintetico.json").read_text(encoding="utf-8")
+        for value in ("NaN", "Infinity", "1e400"):
+            d = json.loads(text)
+            d["usuarios"][0]["consecutivo"] = "@"
+            r = run_text(json.dumps(d).replace('"@"', value))
+            self.assertEqual(r.returncode, 1, value + r.stderr)
+            self.assertIn("$.usuarios[0].consecutivo: debe ser numero", r.stdout)
+
 if __name__ == "__main__":
     unittest.main()

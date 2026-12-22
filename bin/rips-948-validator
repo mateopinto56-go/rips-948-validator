@@ -5,7 +5,7 @@
 
 Rules live in rules/<NAME>.json (default: res-948-2026). Exit codes: 0 valid, 1 errors found, 2 usage or unreadable input.
 """
-import argparse, json, re, sys
+import argparse, json, math, re, sys
 from datetime import datetime
 from pathlib import Path
 
@@ -36,7 +36,7 @@ def check_value(v, spec):
             return "debe ser cadena (entre comillas)"
         size = len(v)
     else:
-        if isinstance(v, bool) or not isinstance(v, (int, float)):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)):
             return "debe ser numero (sin comillas)"
         size = len(str(int(abs(v))))
     if ranges is not None and not (v == "" and nullable) and not any(lo <= size <= hi for lo, hi in ranges):
