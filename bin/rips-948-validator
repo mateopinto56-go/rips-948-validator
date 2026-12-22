@@ -90,7 +90,10 @@ def read_number(text):
     try:
         return Decimal(text) if math.isfinite(float(text)) else math.inf
     except ArithmeticError:  # the exponent does not fit in Decimal either
-        return math.nan
+        digits, _, exponent = text.lower().partition("e")
+        if digits.strip("-0."):
+            return math.nan
+        return Decimal("0e-999999" if exponent.startswith("-") else 0)  # zero, whatever its exponent
 
 def unique_keys(pairs):
     """json keeps only the last repeated key, so the earlier value would never be validated."""

@@ -462,5 +462,16 @@ class Validator(unittest.TestCase):
                 self.assertRegex(number, "^(%s)$" % filler, f"{f.name}: use filler for {key}")
         self.assertGreater(found, 8)
 
+    def test_zero_with_a_huge_exponent_is_still_zero(self):
+        doc = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        doc["usuarios"][0]["servicios"]["consultas"][0]["vrServicio"] = "@"
+        text = json.dumps(doc)
+        for zero in ("0e" + "9" * 30, "0E+" + "9" * 30, "0.0e" + "9" * 30, "0e-" + "9" * 30):
+            r = run_text(text.replace('"@"', zero))
+            self.assertEqual(r.returncode, 0, zero + r.stdout + r.stderr)
+        for other in ("1e-" + "9" * 30, "1e" + "9" * 30):
+            r = run_text(text.replace('"@"', other))
+            self.assertIn("consultas[0].vrServicio: debe ser numero", r.stdout, other)
+
 if __name__ == "__main__":
     unittest.main()
