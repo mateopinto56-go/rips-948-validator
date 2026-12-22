@@ -473,5 +473,87 @@ class Validator(unittest.TestCase):
             r = run_text(text.replace('"@"', other))
             self.assertIn("consultas[0].vrServicio: debe ser numero", r.stdout, other)
 
+    # Version 004: fields checked only when the file brings them. Every code and name here is made up.
+
+    CIE11 = {"consultas": ("Principal", "Relacionado1", "Relacionado2", "Relacionado3"),
+             "procedimientos": ("Principal", "Relacionado", "Complicacion"),
+             "urgencias": ("Principal", "PrincipalE", "RelacionadoE1", "RelacionadoE2", "RelacionadoE3", "CausaMuerte"),
+             "hospitalizacion": ("Principal", "PrincipalE", "RelacionadoE1", "RelacionadoE2", "RelacionadoE3", "CausaMuerte", "Complicacion"),
+             "recienNacidos": ("Principal", "CausaMuerte"),
+             "medicamentos": ("Principal", "Relacionado"),
+             "otrosServicios": ()}
+
+    def optional_strings(self):
+        """(section, field, shortest, longest) of the 55 text fields: CIE-11 codes and names, and codigoVIDA."""
+        short = {("consultas", "codDiagnosticoRelacionado2CIE11"): 1, ("consultas", "codDiagnosticoRelacionado3CIE11"): 1,
+                 ("procedimientos", "codComplicacionCIE11"): 1, ("consultas", "nomCodDiagnosticoPrincipalCIE11"): 4}
+        for section, kinds in self.CIE11.items():
+            for kind in kinds:
+                name = "Complicacion" if kind == "Complicacion" else "Diagnostico" + kind
+                for prefix, lo, hi in (("cod", 4, 256), ("nomCod", 1, 1000)):
+                    field = f"{prefix}{name}CIE11"
+                    yield section, field, short.get((section, field), lo), hi
+            yield section, "codigoVIDA", 1, 256
+
+    def filled(self, value):
+        """Output for a file where each of the 55 text fields is value(shortest, longest)."""
+        services = {section: [{}] for section in self.CIE11}
+        for section, field, lo, hi in self.optional_strings():
+            services[section][0][field] = value(lo, hi)
+        return self.check(services)
+
+    def assert_in_every_field(self, message, out):
+        for section, field, _, _ in self.optional_strings():
+            with self.subTest(section=section, field=field):
+                self.assertIn(f"{section}[0].{field}: {message}", out)
+
+    def test_v004_optional_fields_are_text(self):
+        self.assertEqual(len(list(self.optional_strings())), 55)
+        for wrong in (12345, True, ["XX00"]):
+            self.assert_in_every_field("debe ser cadena", self.filled(lambda lo, hi: wrong))
+        self.assert_in_every_field("no debe llevar espacios de relleno", self.filled(lambda lo, hi: " INVENTADO"))
+        self.assert_in_every_field("lleva un caracter Unicode incompleto", self.filled(lambda lo, hi: "XX00\ud800"))
+        self.assert_in_every_field("aviso: cadena vacia", self.filled(lambda lo, hi: ""))
+
+    def test_v004_optional_fields_have_the_size_of_the_table(self):
+        self.assert_in_every_field("tamano ", self.filled(lambda lo, hi: "X" * (hi + 1)))
+        for right in (lambda lo, hi: "X" * lo, lambda lo, hi: "X" * hi, lambda lo, hi: None):
+            out = self.filled(right)
+            for section, field, _, _ in self.optional_strings():
+                self.assertNotIn(f"].{field}:", out, section)
+        out = self.filled(lambda lo, hi: "X" * (lo - 1) or None)
+        for section, field, lo, _ in self.optional_strings():
+            self.assertEqual(f"{section}[0].{field}: tamano 3" in out, lo == 4, f"{section}.{field}")
+
+    def test_v004_optional_fields_may_be_absent(self):
+        out = self.check({section: [{}] for section in self.CIE11})
+        self.assertIn("codPrestador: campo obligatorio ausente", out)
+        for word in ("CIE11", "codigoVIDA", "vrDispensacion"):
+            self.assertNotIn(word, out)
+
+    def test_v004_dispensing_value_is_a_whole_number(self):  # fields M28 and S18
+        for section in ("medicamentos", "otrosServicios"):
+            for value, message in (("0", "debe ser numero"), (-1, "no puede ser negativo"), (True, "debe ser numero"),
+                                   (100.5, "debe ser un numero entero"), (10 ** 15, "tamano 16")):
+                self.assertIn(f"{section}[0].vrDispensacion: {message}", self.check({section: [{"vrDispensacion": value}]}))
+            for value in (0, 10 ** 15 - 1, None):
+                self.assertNotIn("vrDispensacion", self.check({section: [{"vrDispensacion": value}]}))
+
+    def test_v004_medicine_cie11_code_needs_its_name(self):  # field M25, mandatory when M24 has a value
+        def out(**changes):
+            return self.check({"medicamentos": [self.medicamento(**changes)]})
+        code, name = "codDiagnosticoPrincipalCIE11", "nomCodDiagnosticoPrincipalCIE11"
+        notice = f"medicamentos[0].{name}: aviso: con {code} informado"
+        for changes in ({code: "XX00"}, {code: "XX00", name: None}, {code: "XX00", name: ""}, {code: "XX00", name: "\u200b"}):
+            self.assertEqual(out(**changes).count(notice), 1, changes)
+            self.assertIn("(campo M25); puede ser rechazo", out(**changes))
+            self.assertIn("OK", out(**changes))
+        for changes in ({}, {code: None, name: None}, {name: None}, {code: "XX00", name: "Diagnostico inventado"}):
+            self.assertNotIn("aviso", out(**changes), changes)
+
+    def test_v004_newborn_document_number_is_not_checked(self):  # field N03: the table says number, the examples bring text
+        for value in ("99999999999999", 99999999999999):
+            self.assertNotIn("numDocumentoIdentificacion", self.check({"recienNacidos": [{"numDocumentoIdentificacion": value}]}))
+
 if __name__ == "__main__":
     unittest.main()

@@ -110,9 +110,10 @@ def check_object(obj, fields, path, errors, warnings):
         return
     for name, spec in fields.items():
         if name not in obj:
-            errors.append((f"{path}.{name}", "campo obligatorio ausente"))
+            if not spec.startswith("?"):
+                errors.append((f"{path}.{name}", "campo obligatorio ausente"))
             continue
-        spec, _, zero_if = spec.partition(";")  # "N:1-10@pos;campo=valor": zero is allowed when campo is valor
+        spec, _, zero_if = spec.lstrip("?").partition(";")  # "N:1-10@pos;campo=valor": zero is allowed when campo is valor
         other, _, value = zero_if.partition("=")
         if zero_if and obj.get(other) == value:
             spec = spec.partition("@")[0]
@@ -132,7 +133,8 @@ def check_array(items, fields, path, errors, warnings, notices=()):
         for name, other, values, pattern, reason in notices if isinstance(item, dict) else ():
             v, o = item.get(name), item.get(other)
             applies = o not in (None, "") if values is None else o in values
-            if name in item and applies and (v in (None, "") or isinstance(v, str) and (has_invisible(v) or not re.fullmatch(pattern, v))):
+            present = name in item or fields.get(name, "").startswith("?")  # a missing optional field counts as empty
+            if present and applies and (v in (None, "") or isinstance(v, str) and (has_invisible(v) or not re.fullmatch(pattern, v))):
                 found = [w for w in found if w[0] != f"{path}[{i}].{name}"]  # not "use null" as well
                 found.append((f"{path}[{i}].{name}", reason))
         warnings += found

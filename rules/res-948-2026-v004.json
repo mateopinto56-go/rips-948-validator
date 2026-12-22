@@ -1,7 +1,7 @@
 {
   "version": "res-948-2026-v004",
   "fuente": "Resolucion 948 de 2026 (Minsalud, 14-may-2026), Documento Tecnico 1 'Especificaciones tecnicas de los campos de datos y las reglas de validacion del RIPS como soporte de la FEV en salud', version 004: la portada dice noviembre de 2026 y el micrositio de facturacion electronica la publica con fecha 15 de diciembre de 2026. Seccion 4 'Detalle de los datos de RIPS' y seccion 6 'Validaciones por campo'. https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/campos-datos-validacion-rips-fev-doc-tec1-v04-nov2026.pdf",
-  "formato": "TIPO:TAMANO. TIPO C=cadena, N=numero, sin decimales si el tamano no trae (a,b) (pag. 6: la longitud decimal 'sera informada en cada campo'; seccion 1.5, pag. 7-8: con formato 0-11 o 1-11, informar 1,105.13 'No es posible'). TAMANO: lista separada por comas de n o a-b; 0 permite null (en cadenas, \"\" pasa con aviso); * sin limite; (a,b) admite decimales, hasta a cifras enteras y b decimales (seccion 1.5, pag. 7). Sufijos: @dt fecha-hora AAAA-MM-DD HH:MM, @d fecha AAAA-MM-DD, @seq consecutivo 1,2,3..., @pos mayor que cero, @pos;campo=valor igual pero admite 0 si ese otro campo del mismo registro tiene ese valor. obligatorio_si: [campo, otro campo, valor] = campo no puede venir vacio cuando el otro tiene ese valor. null_si_no: igual, pero campo debe ser null cuando el otro NO tiene ninguno de esos valores. @a-b el numero va de a hasta b. avisos: por seccion, [campo, otro campo, valores, patron, motivo] = aviso si el otro tiene uno de esos valores (null = cualquier valor) y campo no cumple el patron. fuente_campos: pagina del PDF del Documento Tecnico 1, version 004, de donde sale cada regla (el PDF no lleva numeros de pagina impresos).",
+  "formato": "TIPO:TAMANO. TIPO C=cadena, N=numero, sin decimales si el tamano no trae (a,b) (pag. 6: la longitud decimal 'sera informada en cada campo'; seccion 1.5, pag. 7-8: con formato 0-11 o 1-11, informar 1,105.13 'No es posible'). TAMANO: lista separada por comas de n o a-b; 0 permite null (en cadenas, \"\" pasa con aviso); * sin limite; (a,b) admite decimales, hasta a cifras enteras y b decimales (seccion 1.5, pag. 7). Sufijos: @dt fecha-hora AAAA-MM-DD HH:MM, @d fecha AAAA-MM-DD, @seq consecutivo 1,2,3..., @pos mayor que cero, @pos;campo=valor igual pero admite 0 si ese otro campo del mismo registro tiene ese valor. obligatorio_si: [campo, otro campo, valor] = campo no puede venir vacio cuando el otro tiene ese valor. null_si_no: igual, pero campo debe ser null cuando el otro NO tiene ninguno de esos valores. @a-b el numero va de a hasta b. avisos: por seccion, [campo, otro campo, valores, patron, motivo] = aviso si el otro tiene uno de esos valores (null = cualquier valor) y campo no cumple el patron. ? delante del tipo = el campo se revisa si viene y no da error si falta (campos CIE-11, codigoVIDA y vrDispensacion). fuente_campos: pagina del PDF del Documento Tecnico 1, version 004, de donde sale cada regla (el PDF no lleva numeros de pagina impresos).",
   "fuente_campos": {
     "raiz.numDocumentoIdObligado": "seccion 4.1, campo T01, pag. 19",
     "raiz.numFactura": "seccion 4.1, campo T02, pag. 19",
@@ -40,6 +40,15 @@
     "consultas.valorPagoModerador": "seccion 4.3.1, campo C19, pag. 41",
     "consultas.numFEVPagoModerador": "seccion 4.3.1, campo C20, pag. 42",
     "consultas.consecutivo": "seccion 4.3.1, campo C21, pag. 42",
+    "consultas.codigoVIDA": "seccion 4.3.1, campo C22, pag. 42",
+    "consultas.codDiagnosticoPrincipalCIE11": "seccion 4.3.1, campo C23, pag. 36",
+    "consultas.nomCodDiagnosticoPrincipalCIE11": "seccion 4.3.1, campo C24, pag. 36",
+    "consultas.codDiagnosticoRelacionado1CIE11": "seccion 4.3.1, campo C25, pag. 37",
+    "consultas.nomCodDiagnosticoRelacionado1CIE11": "seccion 4.3.1, campo C26, pag. 37",
+    "consultas.codDiagnosticoRelacionado2CIE11": "seccion 4.3.1, campo C27, pag. 38",
+    "consultas.nomCodDiagnosticoRelacionado2CIE11": "seccion 4.3.1, campo C28, pag. 38",
+    "consultas.codDiagnosticoRelacionado3CIE11": "seccion 4.3.1, campo C29, pag. 39",
+    "consultas.nomCodDiagnosticoRelacionado3CIE11": "seccion 4.3.1, campo C30, pag. 39",
     "procedimientos.codPrestador": "seccion 4.3.2, campo P01, pag. 44",
     "procedimientos.fechaInicioAtencion": "seccion 4.3.2, campo P02, pag. 44",
     "procedimientos.idMIPRES": "seccion 4.3.2, campo P03, pag. 45",
@@ -60,6 +69,13 @@
     "procedimientos.valorPagoModerador": "seccion 4.3.2, campo P18, pag. 55",
     "procedimientos.numFEVPagoModerador": "seccion 4.3.2, campo P19, pag. 56",
     "procedimientos.consecutivo": "seccion 4.3.2, campo P20, pag. 56",
+    "procedimientos.codDiagnosticoPrincipalCIE11": "seccion 4.3.2, campo P21, pag. 51",
+    "procedimientos.nomCodDiagnosticoPrincipalCIE11": "seccion 4.3.2, campo P22, pag. 51",
+    "procedimientos.codDiagnosticoRelacionadoCIE11": "seccion 4.3.2, campo P23, pag. 52",
+    "procedimientos.nomCodDiagnosticoRelacionadoCIE11": "seccion 4.3.2, campo P24, pag. 52",
+    "procedimientos.codComplicacionCIE11": "seccion 4.3.2, campo P25, pag. 53",
+    "procedimientos.nomCodComplicacionCIE11": "seccion 4.3.2, campo P26, pag. 53",
+    "procedimientos.codigoVIDA": "seccion 4.3.2, campo P27, pag. 56",
     "urgencias.codPrestador": "seccion 4.3.3, campo R01, pag. 57",
     "urgencias.fechaInicioAtencion": "seccion 4.3.3, campo R02, pag. 57",
     "urgencias.causaMotivoAtencion": "seccion 4.3.3, campo R03, pag. 58",
@@ -72,6 +88,19 @@
     "urgencias.codDiagnosticoCausaMuerte": "seccion 4.3.3, campo R10, pag. 65",
     "urgencias.fechaEgreso": "seccion 4.3.3, campo R11, pag. 67",
     "urgencias.consecutivo": "seccion 4.3.3, campo R12, pag. 67",
+    "urgencias.codDiagnosticoPrincipalCIE11": "seccion 4.3.3, campo R13, pag. 59",
+    "urgencias.nomCodDiagnosticoPrincipalCIE11": "seccion 4.3.3, campo R14, pag. 59",
+    "urgencias.codDiagnosticoPrincipalECIE11": "seccion 4.3.3, campo R15, pag. 60",
+    "urgencias.nomCodDiagnosticoPrincipalECIE11": "seccion 4.3.3, campo R16, pag. 60",
+    "urgencias.codDiagnosticoRelacionadoE1CIE11": "seccion 4.3.3, campo R17, pag. 61",
+    "urgencias.nomCodDiagnosticoRelacionadoE1CIE11": "seccion 4.3.3, campo R18, pag. 61",
+    "urgencias.codDiagnosticoRelacionadoE2CIE11": "seccion 4.3.3, campo R19, pag. 62",
+    "urgencias.nomCodDiagnosticoRelacionadoE2CIE11": "seccion 4.3.3, campo R20, pag. 62",
+    "urgencias.codDiagnosticoRelacionadoE3CIE11": "seccion 4.3.3, campo R21, pag. 63",
+    "urgencias.nomCodDiagnosticoRelacionadoE3CIE11": "seccion 4.3.3, campo R22, pag. 64",
+    "urgencias.codDiagnosticoCausaMuerteCIE11": "seccion 4.3.3, campo R23, pag. 66",
+    "urgencias.nomCodDiagnosticoCausaMuerteCIE11": "seccion 4.3.3, campo R24, pag. 67",
+    "urgencias.codigoVIDA": "seccion 4.3.3, campo R25, pag. 67",
     "hospitalizacion.codPrestador": "seccion 4.3.4, campo H01, pag. 69",
     "hospitalizacion.viaIngresoServicioSalud": "seccion 4.3.4, campo H02, pag. 69",
     "hospitalizacion.fechaInicioAtencion": "seccion 4.3.4, campo H03, pag. 69",
@@ -87,6 +116,21 @@
     "hospitalizacion.codDiagnosticoCausaMuerte": "seccion 4.3.4, campo H13, pag. 77",
     "hospitalizacion.fechaEgreso": "seccion 4.3.4, campo H14, pag. 79",
     "hospitalizacion.consecutivo": "seccion 4.3.4, campo H15, pag. 80",
+    "hospitalizacion.codDiagnosticoPrincipalCIE11": "seccion 4.3.4, campo H16, pag. 71",
+    "hospitalizacion.nomCodDiagnosticoPrincipalCIE11": "seccion 4.3.4, campo H17, pag. 71",
+    "hospitalizacion.codDiagnosticoPrincipalECIE11": "seccion 4.3.4, campo H18, pag. 72",
+    "hospitalizacion.nomCodDiagnosticoPrincipalECIE11": "seccion 4.3.4, campo H19, pag. 72",
+    "hospitalizacion.codDiagnosticoRelacionadoE1CIE11": "seccion 4.3.4, campo H20, pag. 73",
+    "hospitalizacion.nomCodDiagnosticoRelacionadoE1CIE11": "seccion 4.3.4, campo H21, pag. 73",
+    "hospitalizacion.codDiagnosticoRelacionadoE2CIE11": "seccion 4.3.4, campo H22, pag. 74",
+    "hospitalizacion.nomCodDiagnosticoRelacionadoE2CIE11": "seccion 4.3.4, campo H23, pag. 74",
+    "hospitalizacion.codDiagnosticoRelacionadoE3CIE11": "seccion 4.3.4, campo H24, pag. 75",
+    "hospitalizacion.nomCodDiagnosticoRelacionadoE3CIE11": "seccion 4.3.4, campo H25, pag. 75",
+    "hospitalizacion.codComplicacionCIE11": "seccion 4.3.4, campo H26, pag. 76",
+    "hospitalizacion.nomCodComplicacionCIE11": "seccion 4.3.4, campo H27, pag. 76",
+    "hospitalizacion.codDiagnosticoCausaMuerteCIE11": "seccion 4.3.4, campo H28, pag. 79",
+    "hospitalizacion.nomCodDiagnosticoCausaMuerteCIE11": "seccion 4.3.4, campo H29, pag. 79",
+    "hospitalizacion.codigoVIDA": "seccion 4.3.4, campo H30, pag. 79",
     "recienNacidos.codPrestador": "seccion 4.3.5, campo N01, pag. 81",
     "recienNacidos.tipoDocumentoIdentificacion": "seccion 4.3.5, campo N02, pag. 82",
     "recienNacidos.fechaNacimiento": "seccion 4.3.5, campo N04, pag. 83",
@@ -99,6 +143,11 @@
     "recienNacidos.codDiagnosticoCausaMuerte": "seccion 4.3.5, campo N11, pag. 86",
     "recienNacidos.fechaEgreso": "seccion 4.3.5, campo N12, pag. 88",
     "recienNacidos.consecutivo": "seccion 4.3.5, campo N13, pag. 89",
+    "recienNacidos.codDiagnosticoPrincipalCIE11": "seccion 4.3.5, campo N14, pag. 85",
+    "recienNacidos.nomCodDiagnosticoPrincipalCIE11": "seccion 4.3.5, campo N15, pag. 85",
+    "recienNacidos.codDiagnosticoCausaMuerteCIE11": "seccion 4.3.5, campo N16, pag. 88",
+    "recienNacidos.nomCodDiagnosticoCausaMuerteCIE11": "seccion 4.3.5, campo N17, pag. 88",
+    "recienNacidos.codigoVIDA": "seccion 4.3.5, campo N18, pag. 89",
     "medicamentos.codPrestador": "seccion 4.3.6, campo M01, pag. 90",
     "medicamentos.idMIPRES": "seccion 4.3.6, campo M03, pag. 90",
     "medicamentos.fechaDispensAdmon": "seccion 4.3.6, campo M04, pag. 91",
@@ -121,6 +170,12 @@
     "medicamentos.valorPagoModerador": "seccion 4.3.6, campo M21, pag. 102",
     "medicamentos.numFEVPagoModerador": "seccion 4.3.6, campo M22, pag. 103",
     "medicamentos.consecutivo": "seccion 4.3.6, campo M23, pag. 104",
+    "medicamentos.codDiagnosticoPrincipalCIE11": "seccion 4.3.6, campo M24, pag. 92",
+    "medicamentos.nomCodDiagnosticoPrincipalCIE11": "seccion 4.3.6, campo M25, pag. 93. Obligatorio cuando M24 trae dato: el PDF no dice si es rechazo, aqui es un aviso",
+    "medicamentos.codDiagnosticoRelacionadoCIE11": "seccion 4.3.6, campo M26, pag. 93",
+    "medicamentos.nomCodDiagnosticoRelacionadoCIE11": "seccion 4.3.6, campo M27, pag. 94",
+    "medicamentos.vrDispensacion": "seccion 4.3.6, campo M28, pag. 100",
+    "medicamentos.codigoVIDA": "seccion 4.3.6, campo M29, pag. 104",
     "otrosServicios.codPrestador": "seccion 4.3.7, campo S01, pag. 105",
     "otrosServicios.numAutorizacion": "seccion 4.3.7, campo S02, pag. 106",
     "otrosServicios.idMIPRES": "seccion 4.3.7, campo S03, pag. 106",
@@ -136,7 +191,9 @@
     "otrosServicios.conceptoRecaudo": "seccion 4.3.7, campo S13, pag. 114",
     "otrosServicios.valorPagoModerador": "seccion 4.3.7, campo S14, pag. 114",
     "otrosServicios.numFEVPagoModerador": "seccion 4.3.7, campo S15, pag. 115",
-    "otrosServicios.consecutivo": "seccion 4.3.7, campo S16, pag. 116"
+    "otrosServicios.consecutivo": "seccion 4.3.7, campo S16, pag. 116",
+    "otrosServicios.codigoVIDA": "seccion 4.3.7, campo S17, pag. 116",
+    "otrosServicios.vrDispensacion": "seccion 4.3.7, campo S18, pag. 113"
   },
   "raiz": {
     "numDocumentoIdObligado": "C:4-12",
@@ -170,6 +227,9 @@
       ["registroSIRAS", "tipoUsuario", ["10", "14"], ".+", "falta el registro SIRAS, que la norma pide para los tipos de usuario 10 y 14 (RVC095, notificacion)"],
       ["numDocumentoIdentificacion", "tipoDocumentoIdentificacion", ["SI"], "[0-9]{10}", "con el tipo de documento SI el numero lleva 10 digitos: 5 del codigo de habilitacion de la sede y el consecutivo (campo U02); puede ser rechazo"]
     ],
+    "medicamentos": [
+      ["nomCodDiagnosticoPrincipalCIE11", "codDiagnosticoPrincipalCIE11", null, "(?s).+", "con codDiagnosticoPrincipalCIE11 informado aqui va el nombre del diagnostico, sin caracteres invisibles (campo M25); puede ser rechazo"]
+    ],
     "procedimientos": [
       ["numAutorizacion", "idMIPRES", null, ".{20}", "con idMIPRES informado aqui va el ID de prescripcion de MIPRES, de 20 caracteres (campo P04); puede ser rechazo"]
     ]
@@ -196,7 +256,16 @@
       "conceptoRecaudo": "C:2",
       "valorPagoModerador": "N:1-10",
       "numFEVPagoModerador": "C:*",
-      "consecutivo": "N:1-7@seq"
+      "consecutivo": "N:1-7@seq",
+      "codigoVIDA": "?C:0,1-256",
+      "codDiagnosticoPrincipalCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoPrincipalCIE11": "?C:0,4-1000",
+      "codDiagnosticoRelacionado1CIE11": "?C:0,4-256",
+      "nomCodDiagnosticoRelacionado1CIE11": "?C:0,1-1000",
+      "codDiagnosticoRelacionado2CIE11": "?C:0,1-256",
+      "nomCodDiagnosticoRelacionado2CIE11": "?C:0,1-1000",
+      "codDiagnosticoRelacionado3CIE11": "?C:0,1-256",
+      "nomCodDiagnosticoRelacionado3CIE11": "?C:0,1-1000"
     },
     "procedimientos": {
       "codPrestador": "C:12",
@@ -218,7 +287,14 @@
       "conceptoRecaudo": "C:2",
       "valorPagoModerador": "N:1-10",
       "numFEVPagoModerador": "C:*",
-      "consecutivo": "N:1-7@seq"
+      "consecutivo": "N:1-7@seq",
+      "codDiagnosticoPrincipalCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoPrincipalCIE11": "?C:0,1-1000",
+      "codDiagnosticoRelacionadoCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoRelacionadoCIE11": "?C:0,1-1000",
+      "codComplicacionCIE11": "?C:0,1-256",
+      "nomCodComplicacionCIE11": "?C:0,1-1000",
+      "codigoVIDA": "?C:0,1-256"
     },
     "urgencias": {
       "codPrestador": "C:12",
@@ -232,7 +308,20 @@
       "condicionDestinoUsuarioEgreso": "C:2",
       "codDiagnosticoCausaMuerte": "C:0,4",
       "fechaEgreso": "C:16@dt",
-      "consecutivo": "N:1-7@seq"
+      "consecutivo": "N:1-7@seq",
+      "codDiagnosticoPrincipalCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoPrincipalCIE11": "?C:0,1-1000",
+      "codDiagnosticoPrincipalECIE11": "?C:0,4-256",
+      "nomCodDiagnosticoPrincipalECIE11": "?C:0,1-1000",
+      "codDiagnosticoRelacionadoE1CIE11": "?C:0,4-256",
+      "nomCodDiagnosticoRelacionadoE1CIE11": "?C:0,1-1000",
+      "codDiagnosticoRelacionadoE2CIE11": "?C:0,4-256",
+      "nomCodDiagnosticoRelacionadoE2CIE11": "?C:0,1-1000",
+      "codDiagnosticoRelacionadoE3CIE11": "?C:0,4-256",
+      "nomCodDiagnosticoRelacionadoE3CIE11": "?C:0,1-1000",
+      "codDiagnosticoCausaMuerteCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoCausaMuerteCIE11": "?C:0,1-1000",
+      "codigoVIDA": "?C:0,1-256"
     },
     "hospitalizacion": {
       "codPrestador": "C:12",
@@ -249,7 +338,22 @@
       "condicionDestinoUsuarioEgreso": "C:2",
       "codDiagnosticoCausaMuerte": "C:0,4",
       "fechaEgreso": "C:16@dt",
-      "consecutivo": "N:1-7@seq"
+      "consecutivo": "N:1-7@seq",
+      "codDiagnosticoPrincipalCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoPrincipalCIE11": "?C:0,1-1000",
+      "codDiagnosticoPrincipalECIE11": "?C:0,4-256",
+      "nomCodDiagnosticoPrincipalECIE11": "?C:0,1-1000",
+      "codDiagnosticoRelacionadoE1CIE11": "?C:0,4-256",
+      "nomCodDiagnosticoRelacionadoE1CIE11": "?C:0,1-1000",
+      "codDiagnosticoRelacionadoE2CIE11": "?C:0,4-256",
+      "nomCodDiagnosticoRelacionadoE2CIE11": "?C:0,1-1000",
+      "codDiagnosticoRelacionadoE3CIE11": "?C:0,4-256",
+      "nomCodDiagnosticoRelacionadoE3CIE11": "?C:0,1-1000",
+      "codComplicacionCIE11": "?C:0,4-256",
+      "nomCodComplicacionCIE11": "?C:0,1-1000",
+      "codDiagnosticoCausaMuerteCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoCausaMuerteCIE11": "?C:0,1-1000",
+      "codigoVIDA": "?C:0,1-256"
     },
     "recienNacidos": {
       "codPrestador": "C:12",
@@ -263,7 +367,12 @@
       "condicionDestinoUsuarioEgreso": "C:2",
       "codDiagnosticoCausaMuerte": "C:0,4-25",
       "fechaEgreso": "C:16@dt",
-      "consecutivo": "N:1-7@seq"
+      "consecutivo": "N:1-7@seq",
+      "codDiagnosticoPrincipalCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoPrincipalCIE11": "?C:0,1-1000",
+      "codDiagnosticoCausaMuerteCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoCausaMuerteCIE11": "?C:0,1-1000",
+      "codigoVIDA": "?C:0,1-256"
     },
     "medicamentos": {
       "codPrestador": "C:0,12",
@@ -287,7 +396,13 @@
       "conceptoRecaudo": "C:2",
       "valorPagoModerador": "N:1-10",
       "numFEVPagoModerador": "C:*",
-      "consecutivo": "N:1-7@seq"
+      "consecutivo": "N:1-7@seq",
+      "codDiagnosticoPrincipalCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoPrincipalCIE11": "?C:0,1-1000",
+      "codDiagnosticoRelacionadoCIE11": "?C:0,4-256",
+      "nomCodDiagnosticoRelacionadoCIE11": "?C:0,1-1000",
+      "vrDispensacion": "?N:0-15",
+      "codigoVIDA": "?C:0,1-256"
     },
     "otrosServicios": {
       "codPrestador": "C:0,12",
@@ -305,7 +420,9 @@
       "conceptoRecaudo": "C:2",
       "valorPagoModerador": "N:1-15",
       "numFEVPagoModerador": "C:*",
-      "consecutivo": "N:1-7@seq"
+      "consecutivo": "N:1-7@seq",
+      "codigoVIDA": "?C:0,1-256",
+      "vrDispensacion": "?N:0-15"
     }
   }
 }
