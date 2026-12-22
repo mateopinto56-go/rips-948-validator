@@ -313,6 +313,15 @@ class Validator(unittest.TestCase):
         for value in (399, 6001):
             self.assertIn("recienNacidos[0].peso: debe estar entre 400 y 6000", self.check({"recienNacidos": [{"peso": value}]}))
 
+    def test_v004_time_grows_with_the_number_of_warnings_not_its_square(self):
+        import runpy, time
+        check_array = runpy.run_path(str(BIN))["check_array"]
+        users, warnings = [{"registroSIRAS": "", "tipoUsuario": "10"}] * 20000, []
+        start = time.process_time()
+        check_array(users, {"registroSIRAS": "C:0,1-60"}, "$.usuarios", [], warnings, [["registroSIRAS", "tipoUsuario", ["10"], ".+", "falta"]])
+        self.assertLess(time.process_time() - start, 2)
+        self.assertEqual(warnings, [(f"$.usuarios[{i}].registroSIRAS", "falta") for i in range(20000)])
+
     def test_help_says_which_version_of_the_annex(self):
         out = run("--help").stdout
         for text in ("version 004", "15 December 2026", "versión 004", "15 de diciembre de 2026"):
