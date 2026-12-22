@@ -332,7 +332,7 @@ class Validator(unittest.TestCase):
 
     def test_help_says_which_version_of_the_annex(self):
         out = run("--help").stdout
-        for text in ("version 004", "15 December 2026", "versión 004", "15 de diciembre de 2026"):
+        for text in ("version 004", "15 December 2026", "versión 004", "15 de diciembre de 2026", "Exit codes: 0"):
             self.assertIn(text, out)
 
     def test_help_does_not_crash_on_an_ascii_console(self):  # the text has accents

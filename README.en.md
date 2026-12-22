@@ -23,7 +23,7 @@ $.usuarios[0].servicios.consultas[0].codConsulta: tamano 4 fuera de lo permitido
 7 error(es) [res-948-2026-v004]
 ```
 
-Exit code 0 = no errors (there may be warnings), 1 = errors, 2 = unreadable input. `--json` prints machine-readable output: `rules` (the rules used), `valid`, `errors` and `warnings`. It is plain ASCII: an `ñ` comes out as `\u00f1`. Files in `examples/` are synthetic: made up, not taken from any person or company. "Valid" means a file passes this program's checks, not that the official validator would approve it.
+Exit code 0 = no errors (there may be warnings), 1 = errors, 2 = unreadable input or a mistake in the command, such as a rules name that does not exist. `--json` prints machine-readable output: `rules` (the rules used), `valid`, `errors` and `warnings`. It is plain ASCII: an `ñ` comes out as `\u00f1`. Files in `examples/` are synthetic: made up, not taken from any person or company. "Valid" means a file passes this program's checks, not that the official validator would approve it.
 
 ## What it checks
 

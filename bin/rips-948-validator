@@ -195,7 +195,7 @@ def validate(doc, rules):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="rips-948-validator", formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 description="\n".join(__doc__.splitlines()[i] for i in (0, 4, 5)))
+                                 description="\n".join(__doc__.splitlines()[i] for i in (0, 4, 5, 7)))
     ap.add_argument("file")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--rules", default=DEFAULT_RULES, help="rules file name in rules/ (default %(default)s)")

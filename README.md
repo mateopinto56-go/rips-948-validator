@@ -23,7 +23,7 @@ $.usuarios[0].servicios.consultas[0].codConsulta: tamano 4 fuera de lo permitido
 7 error(es) [res-948-2026-v004]
 ```
 
-- Código de salida `0` si no hay errores (puede haber avisos), `1` si los hay, `2` si el archivo no se puede leer.
+- Código de salida `0` si no hay errores (puede haber avisos), `1` si los hay, `2` si el archivo no se puede leer o la orden está mal, por ejemplo con unas reglas que no existen.
 - `--json` entrega el resultado en JSON para usarlo desde otro programa: `rules` (con qué reglas se validó), `valid`, `errors` y `warnings`. Es ASCII puro: una `ñ` sale como `\u00f1`.
 - Los archivos de `examples/` son **sintéticos**: inventados; no salen de ninguna persona ni empresa. «Válido» quiere decir que pasa las comprobaciones de este programa, no que el validador oficial lo aprobaría.
 
