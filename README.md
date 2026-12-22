@@ -63,7 +63,7 @@ Las reglas viven en un solo archivo por versión del anexo: [`rules/res-948-2026
 - No comprueba que la causa de muerte venga informada cuando el paciente falleció.
 - Los campos CIE-11, `codigoVIDA`, `vrDispensacion` y `numDocumentoIdentificacion` del recién nacido no se validan todavía. Los campos que no están en las reglas se ignoran.
 - Los tamaños numéricos cuentan los dígitos de la parte entera.
-- Las versiones posteriores del Documento Técnico 1 no están incorporadas. Frente a la 004 (noviembre de 2026), este programa da error al menos en tres casos que esa versión admite: `registroSIRAS` informado cuando `tipoUsuario` es `14` (la 004 lo pide), `idMIPRES` de menos de 19 caracteres y `vrServicio` de consultas de más de 10 cifras.
+- Las versiones posteriores del Documento Técnico 1 no están incorporadas. Frente a la 004 (publicada el 15 de diciembre de 2026), este programa da error al menos en tres casos que esa versión admite: `registroSIRAS` informado cuando `tipoUsuario` es `14` (la 004 lo pide), `idMIPRES` de menos de 19 caracteres y `vrServicio` de consultas de más de 10 cifras.
 - En los campos que admiten `null`, incluido `numFactura`, los caracteres invisibles no se informan.
 
 ## Pruebas
