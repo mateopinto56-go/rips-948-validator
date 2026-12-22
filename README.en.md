@@ -24,7 +24,7 @@ For the fields listed in the rules file: presence (including discharge and cause
 
 Resolución 948 de 2026 (14 May 2026) repealed Resolución 2275 de 2023, 558 and 1884 de 2024: <https://www.minsalud.gov.co/Normatividad_Nuevo/Resolucion%20No%2000948%20de%202026.pdf>. Rules follow its Documento Técnico 1 (version "Lanzamiento", 29 April 2026), section 4.
 
-**What has been checked:** the independent review of these rules could only use a copy of version 002 of Documento Técnico 1 published on Scribd, not the Ministry's official PDF. In that copy `vrServicio` in `consultas` takes 1 to 15 digits; here, up to 10. It did not confirm the page numbers noted in the rules file. Before relying on a result, compare it with the current version of the document.
+**What has been checked:** the independent review of these rules could only use a copy of version 002 of Documento Técnico 1 published on Scribd, not the Ministry's official PDF. In that copy `vrServicio` in `consultas` takes 1 to 15 digits; here, up to 10. It did not confirm the page numbers noted in the rules file. The 29 numeric fields (type, size, decimals and page) were later compared with the official PDF and match it, that 10 included; the string fields were not. Before relying on a result, compare it with the current version of the document.
 
 ## Limits
 
