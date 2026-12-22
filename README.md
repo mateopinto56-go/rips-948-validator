@@ -24,7 +24,7 @@ $.usuarios[0].servicios.consultas[0].codConsulta: tamano 4 fuera de lo permitido
 ```
 
 - Código de salida `0` si no hay errores (puede haber avisos), `1` si los hay, `2` si el archivo no se puede leer.
-- `--json` entrega el resultado en JSON para usarlo desde otro programa: `valid`, `errors` y `warnings`.
+- `--json` entrega el resultado en JSON para usarlo desde otro programa: `valid`, `errors` y `warnings`. Es ASCII puro: una `ñ` sale como `\u00f1`.
 - Los archivos de `examples/` son **sintéticos**: inventados; no salen de ninguna persona ni empresa. «Válido» quiere decir que pasa las comprobaciones de este programa, no que el validador oficial lo aprobaría.
 
 ## Qué revisa
@@ -38,6 +38,7 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 - Números sin decimales: `vrServicio` con `5000.50` da error, porque el Documento Técnico 1 (sección 1.5, pág. 6 y 7) solo admite decimales en los campos cuyo tamaño los trae. De los que revisa este programa, solo `concentracionMedicamento` (campo M10): hasta 10 cifras enteras y 14 decimales, contados como están escritos (`0.50` tiene 2).
 - Ninguna cadena puede empezar ni terminar con espacios, ni estar hecha solo de espacios.
 - Los campos de tipo cadena que no admiten `null` (y los que pasan a ser obligatorios por el país de residencia o el tipo de usuario) no pueden llevar caracteres invisibles, como el espacio de ancho cero (U+200B) (comprobación propia, no regla de la norma).
+- Ninguna cadena puede llevar medio carácter Unicode, como `"\ud800"` suelto: no es texto válido.
 - Tamaño según la columna «Tamaño» del Documento Técnico 1 (por ejemplo `codConsulta` = 6, `codPrestador` = 12). En `cantidadOS` y `numConsultasCPrenatal` la tabla da un solo número (5 y 2) y aquí se toma como máximo, porque la propia norma usa valores más cortos.
 - Fecha `AAAA-MM-DD` (`fechaNacimiento` del usuario) y fecha-hora `AAAA-MM-DD HH:MM`, y que sean fechas reales.
 - `consecutivo`: inicia en 1 y sube de uno en uno, sin repetidos, en `usuarios` y en cada arreglo de servicios.

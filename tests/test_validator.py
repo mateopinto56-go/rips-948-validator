@@ -1,18 +1,18 @@
-import json, re, subprocess, tempfile, unittest
+import json, os, re, subprocess, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "bin" / "rips-948-validator"
 EX = ROOT / "examples"
 
-def run(*a):
-    return subprocess.run(["python3", str(BIN), *map(str, a)], capture_output=True, text=True)
+def run(*a, env=None):
+    return subprocess.run(["python3", str(BIN), *map(str, a)], capture_output=True, encoding="latin-1" if env else None, text=True, env=env)
 
-def run_text(text, *a, encoding="utf-8"):
+def run_text(text, *a, encoding="utf-8", env=None):
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "rips.json"
         f.write_text(text, encoding=encoding)
-        return run(f, *a)
+        return run(f, *a, env=env)
 
 class Validator(unittest.TestCase):
     def test_valid_example(self):
@@ -72,6 +72,25 @@ class Validator(unittest.TestCase):
             r = run_text(json.dumps(d).replace('"@"', value))
             self.assertEqual(r.returncode, 1, value + r.stderr)
             self.assertIn("$.usuarios[0].consecutivo: debe ser numero", r.stdout)
+
+    def test_keys_that_the_console_cannot_print_are_not_a_crash(self):
+        for key in ("\ud800", "\u00f1"):
+            d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+            d["usuarios"][0]["servicios"][key] = []
+            for codec in ("ascii", "cp1252", "utf-8"):
+                env = {**os.environ, "PYTHONIOENCODING": codec}
+                r = run_text(json.dumps(d), env=env)
+                self.assertEqual((r.returncode, r.stderr), (1, ""), codec)
+                self.assertIn("seccion desconocida", r.stdout)
+                r = run_text(json.dumps(d), "--json", env=env)
+                self.assertEqual((r.returncode, r.stderr), (1, ""), codec)
+                self.assertEqual(json.loads(r.stdout)["errors"][0]["path"], f"$.usuarios[0].servicios.{key}")
+
+    def test_half_a_unicode_character_is_an_error(self):
+        for value in ("\ud800" * 6, "89020\udfff"):
+            self.assertIn("codConsulta: lleva un caracter Unicode incompleto", self.check({"consultas": [self.consulta(codConsulta=value)]}))
+        self.assertIn("numAutorizacion: lleva un caracter", self.check({"consultas": [self.consulta(numAutorizacion="\ud800")]}))
+        self.assertIn("OK", self.check({"consultas": [self.consulta(numAutorizacion="\U0001f600")]}))  # a full pair in the file
 
     def test_unknown_service_section_is_an_error(self):
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))

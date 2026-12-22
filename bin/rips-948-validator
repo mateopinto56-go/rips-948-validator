@@ -42,6 +42,8 @@ def check_value(v, spec):
     if typ == "C":
         if not isinstance(v, str):
             return "debe ser cadena (entre comillas)"
+        if any("\ud800" <= c <= "\udfff" for c in v):  # half of a pair, from an escape like \ud800
+            return "lleva un caracter Unicode incompleto"
         if v != v.strip():
             return "no debe llevar espacios de relleno"
         if not nullable and has_invisible(v):
@@ -177,7 +179,7 @@ def main(argv=None):
     if a.json:
         print(json.dumps({"rules": rules["version"], "valid": not errors,
                           "errors": [{"path": p, "message": m} for p, m in errors],
-                          "warnings": [{"path": p, "message": m} for p, m in warnings]}, ensure_ascii=False, indent=2))
+                          "warnings": [{"path": p, "message": m} for p, m in warnings]}, indent=2))
     else:
         for p, m in errors:
             print(f"{p}: {m}")
@@ -187,4 +189,6 @@ def main(argv=None):
     return 1 if errors else 0
 
 if __name__ == "__main__":
+    if sys.stdout:  # None when closed; a key from the file may not fit in the console's encoding
+        sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())
