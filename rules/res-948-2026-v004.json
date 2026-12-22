@@ -8,7 +8,7 @@
     "raiz.tipoNota": "seccion 4.1, campo T03, pag. 20",
     "raiz.numNota": "seccion 4.1, campo T04, pag. 21",
     "usuarios.tipoDocumentoIdentificacion": "seccion 4.2, campo U01, pag. 21",
-    "usuarios.numDocumentoIdentificacion": "seccion 4.2, campo U02, pag. 22",
+    "usuarios.numDocumentoIdentificacion": "seccion 4.2, campo U02, pag. 22; tipo SI: tambien pag. 15",
     "usuarios.tipoUsuario": "seccion 4.2, campo U03, pag. 22",
     "usuarios.fechaNacimiento": "seccion 4.2, campo U04, pag. 22",
     "usuarios.codSexo": "seccion 4.2, campo U05, pag. 24",
@@ -43,7 +43,7 @@
     "procedimientos.codPrestador": "seccion 4.3.2, campo P01, pag. 44",
     "procedimientos.fechaInicioAtencion": "seccion 4.3.2, campo P02, pag. 44",
     "procedimientos.idMIPRES": "seccion 4.3.2, campo P03, pag. 45",
-    "procedimientos.numAutorizacion": "seccion 4.3.2, campo P04, pag. 45",
+    "procedimientos.numAutorizacion": "seccion 4.3.2, campo P04, pag. 45; 20 caracteres con idMIPRES: tambien pag. 15",
     "procedimientos.codProcedimiento": "seccion 4.3.2, campo P05, pag. 45",
     "procedimientos.viaIngresoServicioSalud": "seccion 4.3.2, campo P06, pag. 48",
     "procedimientos.modalidadGrupoServicioTecSal": "seccion 4.3.2, campo P07, pag. 48",
@@ -168,10 +168,10 @@
   "avisos": {
     "usuarios": [
       ["registroSIRAS", "tipoUsuario", ["10", "14"], ".+", "falta el registro SIRAS, que la norma pide para los tipos de usuario 10 y 14 (RVC095, notificacion)"],
-      ["numDocumentoIdentificacion", "tipoDocumentoIdentificacion", ["SI"], "[0-9]{10}", "con el tipo de documento SI el numero lleva 10 digitos: 5 del codigo de habilitacion de la sede y el consecutivo (campo U02)"]
+      ["numDocumentoIdentificacion", "tipoDocumentoIdentificacion", ["SI"], "[0-9]{10}", "con el tipo de documento SI el numero lleva 10 digitos: 5 del codigo de habilitacion de la sede y el consecutivo (campo U02); puede ser rechazo"]
     ],
     "procedimientos": [
-      ["numAutorizacion", "idMIPRES", null, ".{20}", "con idMIPRES informado aqui va el ID de prescripcion de MIPRES, de 20 caracteres (campo P04)"]
+      ["numAutorizacion", "idMIPRES", null, ".{20}", "con idMIPRES informado aqui va el ID de prescripcion de MIPRES, de 20 caracteres (campo P04); puede ser rechazo"]
     ]
   },
   "servicios": {

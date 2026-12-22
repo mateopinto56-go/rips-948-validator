@@ -322,6 +322,12 @@ class Validator(unittest.TestCase):
         self.assertLess(time.process_time() - start, 2)
         self.assertEqual(warnings, [(f"$.usuarios[{i}].registroSIRAS", "falta") for i in range(20000)])
 
+    def test_v004_own_warnings_say_that_it_can_be_a_rejection(self):  # fields U02 and P04: the PDF gives no severity
+        out = self.check({"procedimientos": [{"idMIPRES": "9999999", "numAutorizacion": None}]},
+                         tipoDocumentoIdentificacion="SI", numDocumentoIdentificacion="9" * 9)
+        for field in ("U02", "P04"):
+            self.assertIn(f"(campo {field}); puede ser rechazo", out)
+
     def test_help_says_which_version_of_the_annex(self):
         out = run("--help").stdout
         for text in ("version 004", "15 December 2026", "versión 004", "15 de diciembre de 2026"):
