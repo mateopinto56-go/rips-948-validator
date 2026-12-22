@@ -57,6 +57,12 @@ class Validator(unittest.TestCase):
     def test_unreadable_input(self):
         self.assertEqual(run("no-existe.json").returncode, 2)
 
+    def test_deeply_nested_json_is_unreadable_not_a_crash(self):
+        for text in ("[" * 200000, "[" * 200000 + "]" * 200000, '{"a":' * 200000):
+            r = run_text(text)
+            self.assertEqual(r.returncode, 2, r.stderr[-300:])
+            self.assertEqual(r.stderr, "error: el JSON tiene demasiados niveles anidados\n")
+
     def test_unknown_rules(self):
         self.assertEqual(run(EX / "valido.sintetico.json", "--rules", "nope").returncode, 2)
 

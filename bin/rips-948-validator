@@ -175,6 +175,9 @@ def main(argv=None):
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
+    except RecursionError:
+        print("error: el JSON tiene demasiados niveles anidados", file=sys.stderr)
+        return 2
     errors, warnings = validate(doc, rules)
     if a.json:
         print(json.dumps({"rules": rules["version"], "valid": not errors,
