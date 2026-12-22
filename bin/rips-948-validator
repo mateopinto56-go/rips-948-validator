@@ -146,7 +146,7 @@ def check_array(items, fields, path, errors, warnings, notices=()):
 
 def validate(doc, rules):
     """Return (errors, warnings), each a list of (path, message)."""
-    errors, warnings = [], []
+    errors, warnings, missing = [], [], []
     notices = rules.get("avisos", {})
     if not isinstance(doc, dict):
         return [("$", "la raiz debe ser un objeto")], []
@@ -182,6 +182,14 @@ def validate(doc, rules):
             for s in SECTIONS:
                 if s in svc:
                     check_array(svc[s], rules["servicios"][s], f"{base}.servicios.{s}", errors, warnings, notices.get(s, ()))
+                    for i, item in enumerate(svc[s] if isinstance(svc[s], list) else ()):
+                        if isinstance(item, dict):
+                            missing += [f"{base}.servicios.{s}[{i}].{name}" for name, spec in rules["servicios"][s].items()
+                                        if spec.startswith("?") and name not in item]
+    n = len(set(missing) - {p for p, _ in warnings})  # one warning per file, without those that have their own
+    if n:
+        warnings.append(("$", f"{'falta 1 campo' if n == 1 else f'faltan {n} campos'} de la version 004 (CIE-11, codigoVIDA, vrDispensacion): "
+                              "la norma pide null o 0 cuando no hay dato (pag. 8); puede ser rechazo"))
     failed = {p for p, _ in errors}  # an empty field that needs a value is an error: do not also suggest null
     return errors, [w for w in warnings if w[0] not in failed]
 

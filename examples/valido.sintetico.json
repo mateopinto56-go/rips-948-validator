@@ -41,6 +41,15 @@
             "conceptoRecaudo": "05",
             "valorPagoModerador": 0,
             "numFEVPagoModerador": null,
+            "codDiagnosticoPrincipalCIE11": null,
+            "nomCodDiagnosticoPrincipalCIE11": null,
+            "codDiagnosticoRelacionado1CIE11": null,
+            "nomCodDiagnosticoRelacionado1CIE11": null,
+            "codDiagnosticoRelacionado2CIE11": null,
+            "nomCodDiagnosticoRelacionado2CIE11": null,
+            "codDiagnosticoRelacionado3CIE11": null,
+            "nomCodDiagnosticoRelacionado3CIE11": null,
+            "codigoVIDA": null,
             "consecutivo": 1
           }
         ]
@@ -82,6 +91,15 @@
             "conceptoRecaudo": "05",
             "valorPagoModerador": 0,
             "numFEVPagoModerador": null,
+            "codDiagnosticoPrincipalCIE11": null,
+            "nomCodDiagnosticoPrincipalCIE11": null,
+            "codDiagnosticoRelacionado1CIE11": null,
+            "nomCodDiagnosticoRelacionado1CIE11": null,
+            "codDiagnosticoRelacionado2CIE11": null,
+            "nomCodDiagnosticoRelacionado2CIE11": null,
+            "codDiagnosticoRelacionado3CIE11": null,
+            "nomCodDiagnosticoRelacionado3CIE11": null,
+            "codigoVIDA": null,
             "consecutivo": 1
           }
         ]
