@@ -86,7 +86,7 @@ Lo que cambia en este programa entre una y otra:
 - De las reglas `RVG`/`RVC` solo cubre `RVG03`, `RVG07`, `RVC058`, `RVC095` (sin cruzarla con la cobertura) y, en parte, el tipo y el tamaño del dato (`RVG04`, `RVG05`). No aplica las demás ni suma valores.
 - No comprueba que el primer principio activo de una preparación magistral traiga su cantidad.
 - No comprueba que la causa de muerte venga informada cuando el paciente falleció.
-- De los 192 campos de la 004 revisa 191. Falta `numDocumentoIdentificacion` del recién nacido (N03): la tabla dice que es un número (pág. 82), pero los ejemplos del mismo PDF y del Ministerio lo traen entre comillas. No se da por bueno ninguno de los dos.
+- De los 192 campos de la 004 revisa 191. Falta `numDocumentoIdentificacion` del recién nacido (N03): la tabla dice que es un número (pág. 82), pero los ejemplos del mismo PDF y del Ministerio lo traen entre comillas. El programa no dice nada de este campo, venga escrito como venga.
 - Si falta la clave de un campo CIE-11, `codigoVIDA` o `vrDispensacion`, da un aviso y no un error. La norma pide informar todos los campos, con `null` o `0` cuando no hay dato (pág. 8), pero no aclara si una clave ausente es rechazo. `codigoVIDA` será obligatorio cuando entre en operación el sistema IHCE. En `vrDispensacion` la norma pide `0` si no aplica; aquí también pasa `null`, porque el tamaño es 0-15.
 - Los campos que no están en las reglas, o que no están en las de la versión elegida, se ignoran.
 - Un número entero escrito como `5000.0` o `5e3` se lee como 5000 y no da error. No se ha comprobado si el validador oficial lo acepta escrito así.
