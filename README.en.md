@@ -12,16 +12,18 @@ cd rips-948-validator
 python3 bin/rips-948-validator examples/invalido.sintetico.json
 ```
 
-Exit code 0 = valid, 1 = errors, 2 = unreadable input. `--json` prints machine-readable output. Files in `examples/` are synthetic.
+Exit code 0 = no errors (there may be warnings), 1 = errors, 2 = unreadable input. `--json` prints machine-readable output: `valid`, `errors` and `warnings`. Files in `examples/` are synthetic. "Valid" means a file passes this program's checks, not that the official validator would approve it.
 
 ## What it checks
 
-Required fields, JSON types, sizes, date (`YYYY-MM-DD`) and date-time (`YYYY-MM-DD HH:MM`) formats and `consecutivo` sequences for the header, `usuarios[]` and every `servicios` section. Rules are one file per annex version in `rules/` (select with `--rules NAME`).
+For the fields listed in the rules file: presence (including discharge and cause-of-death diagnoses), JSON types, sizes, date (`YYYY-MM-DD`) and date-time (`YYYY-MM-DD HH:MM`) formats, and `consecutivo` sequences, for the header, `usuarios[]` and every `servicios` section. Fields that may be empty take `null`, which is what the norm asks for; an empty string `""` in a string field of that kind gives a warning, not an error. `codMunicipioResidencia` and `codZonaTerritorialResidencia` need a value when the country of residence is Colombia (`170`), and `registroSIRAS` needs one when `tipoUsuario` is `10` and must be `null` otherwise. No string may start or end with spaces, or consist only of spaces. There must be at least one user, and at least one service record per user (RVG03 and RVG07). No number may be negative, and `cantidadMedicamento`, `cantidadOS` and `diasTratamiento` must be greater than zero. The exception is `cantidadMedicamento` in a compounded medicine (`tipoMedicamento` `03`), where the norm asks for 0 in every active ingredient but the first. For `cantidadOS` and `numConsultasCPrenatal` the norm's table gives a single number (5 and 2), read here as a maximum because the norm itself uses shorter values. Fields not covered yet are under Limits. A section name it does not know inside `servicios` (for example a typo) is reported as an error. Rules are one file per annex version in `rules/` (select with `--rules NAME`), and each file cites its source.
 
 ## Norm source
 
 Resolución 948 de 2026 (14 May 2026) repealed Resolución 2275 de 2023, 558 and 1884 de 2024: <https://www.minsalud.gov.co/Normatividad_Nuevo/Resolucion%20No%2000948%20de%202026.pdf>. Rules follow its Documento Técnico 1 (version "Lanzamiento", 29 April 2026), section 4.
 
+**What has been checked:** the independent review of these rules could only use a copy of version 002 of Documento Técnico 1 published on Scribd, not the Ministry's official PDF. In that copy `vrServicio` in `consultas` takes 1 to 15 digits; here, up to 10. It did not confirm the page numbers noted in the rules file. Before relying on a result, compare it with the current version of the document.
+
 ## Limits
 
-Structure only: no SISPRO reference-table lookups, no RVG/RVC validation rules, no sums, no CUV. Not the official validator. Later annex changes are tracked as issues.
+Structure only: no SISPRO reference-table lookups, no sums, no CUV. Of the RVG/RVC rules it covers only RVG03, RVG07 and, in part, data type and size (RVG04, RVG05). Not the official validator. It does not check that the first active ingredient of a compounded medicine carries its quantity. It does not check that a cause of death is given when the patient died. Not checked yet: CIE-11 fields, `codigoVIDA`, `vrDispensacion` and the newborn's `numDocumentoIdentificacion`; fields outside the rules are ignored. Later versions of Documento Técnico 1 are not included. `diasTratamiento` with decimals (for example 0.5) is not reported as an error.

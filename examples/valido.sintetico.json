@@ -13,9 +13,11 @@
       "codSexo": "F",
       "codPaisResidencia": "170",
       "codMunicipioResidencia": "11001",
+      "codZonaTerritorialResidencia": "01",
       "incapacidad": "02",
       "consecutivo": 1,
       "codPaisOrigen": "170",
+      "registroSIRAS": null,
       "servicios": {
         "consultas": [
           {
@@ -25,7 +27,7 @@
             "codConsulta": "890201",
             "modalidadGrupoServicioTecSal": "01",
             "grupoServicios": "01",
-            "codServicio": 1,
+            "codServicio": 328,
             "finalidadTecnologiaSalud": "44",
             "causaMotivoAtencion": "38",
             "codDiagnosticoPrincipal": "Z000",
@@ -46,15 +48,17 @@
     },
     {
       "tipoDocumentoIdentificacion": "CC",
-      "numDocumentoIdentificacion": "1000000001",
+      "numDocumentoIdentificacion": "1000000003",
       "tipoUsuario": "01",
-      "fechaNacimiento": "1990-01-15",
-      "codSexo": "F",
+      "fechaNacimiento": "1985-03-20",
+      "codSexo": "M",
       "codPaisResidencia": "170",
       "codMunicipioResidencia": "11001",
+      "codZonaTerritorialResidencia": "01",
       "incapacidad": "02",
       "consecutivo": 2,
       "codPaisOrigen": "170",
+      "registroSIRAS": null,
       "servicios": {
         "consultas": [
           {
@@ -64,7 +68,7 @@
             "codConsulta": "890201",
             "modalidadGrupoServicioTecSal": "01",
             "grupoServicios": "01",
-            "codServicio": 1,
+            "codServicio": 328,
             "finalidadTecnologiaSalud": "44",
             "causaMotivoAtencion": "38",
             "codDiagnosticoPrincipal": "Z000",

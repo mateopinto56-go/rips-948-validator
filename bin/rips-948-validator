@@ -3,9 +3,9 @@
 
   rips-948-validator FILE [--json] [--rules NAME]
 
-Rules live in rules/<NAME>.json (default: res-948-2026). Exit codes: 0 valid, 1 errors found, 2 usage or unreadable input.
+Rules live in rules/<NAME>.json (default: res-948-2026). Exit codes: 0 no errors (there may be warnings), 1 errors found, 2 usage or unreadable input.
 """
-import argparse, json, re, sys
+import argparse, json, math, re, sys
 from datetime import datetime
 from pathlib import Path
 
@@ -34,10 +34,16 @@ def check_value(v, spec):
     if typ == "C":
         if not isinstance(v, str):
             return "debe ser cadena (entre comillas)"
+        if v != v.strip():
+            return "no debe llevar espacios de relleno"
         size = len(v)
     else:
-        if isinstance(v, bool) or not isinstance(v, (int, float)):
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)):
             return "debe ser numero (sin comillas)"
+        if v < 0:
+            return "no puede ser negativo"
+        if flag == "pos" and v == 0:
+            return "debe ser mayor que cero"
         size = len(str(int(abs(v))))
     if ranges is not None and not (v == "" and nullable) and not any(lo <= size <= hi for lo, hi in ranges):
         return f"tamano {size} fuera de lo permitido ({spec.split(':')[1].split('@')[0]})"
@@ -45,13 +51,25 @@ def check_value(v, spec):
         return None
     fmt = {"dt": "%Y-%m-%d %H:%M", "d": "%Y-%m-%d"}.get(flag)
     if fmt:
+        shape = r"[0-9]{4}-[0-9]{2}-[0-9]{2}" + (" [0-9]{2}:[0-9]{2}" if flag == "dt" else "")
         try:
+            if not re.fullmatch(shape, v):  # strptime alone accepts "2026-01- 5"
+                raise ValueError
             datetime.strptime(v, fmt)
         except ValueError:
             return "formato invalido, se espera " + ("AAAA-MM-DD HH:MM" if flag == "dt" else "AAAA-MM-DD")
     return None
 
-def check_object(obj, fields, path, errors):
+def unique_keys(pairs):
+    """json keeps only the last repeated key, so the earlier value would never be validated."""
+    obj = {}
+    for k, v in pairs:
+        if k in obj:
+            raise ValueError(f"clave repetida en el JSON: {k!r}")
+        obj[k] = v
+    return obj
+
+def check_object(obj, fields, path, errors, warnings):
     if not isinstance(obj, dict):
         errors.append((path, "debe ser un objeto"))
         return
@@ -59,16 +77,22 @@ def check_object(obj, fields, path, errors):
         if name not in obj:
             errors.append((f"{path}.{name}", "campo obligatorio ausente"))
             continue
+        spec, _, zero_if = spec.partition(";")  # "N:1-10@pos;campo=valor": zero is allowed when campo is valor
+        other, _, value = zero_if.partition("=")
+        if zero_if and obj.get(other) == value:
+            spec = spec.partition("@")[0]
         msg = check_value(obj[name], spec)
         if msg:
             errors.append((f"{path}.{name}", msg))
+        elif obj[name] == "":
+            warnings.append((f"{path}.{name}", 'cadena vacia "", la norma pide null cuando no hay dato'))
 
-def check_array(items, fields, path, errors):
+def check_array(items, fields, path, errors, warnings):
     if not isinstance(items, list):
         errors.append((path, "debe ser un arreglo"))
         return
     for i, item in enumerate(items):
-        check_object(item, fields, f"{path}[{i}]", errors)
+        check_object(item, fields, f"{path}[{i}]", errors, warnings)
     for name, spec in fields.items():
         if spec.endswith("@seq"):
             got = [it.get(name) for it in items if isinstance(it, dict)]
@@ -76,26 +100,41 @@ def check_array(items, fields, path, errors):
                 errors.append((f"{path}[].{name}", "debe iniciar en 1 y aumentar de uno en uno, sin repetidos"))
 
 def validate(doc, rules):
-    errors = []
+    """Return (errors, warnings), each a list of (path, message)."""
+    errors, warnings = [], []
     if not isinstance(doc, dict):
-        return [("$", "la raiz debe ser un objeto")]
-    check_object(doc, rules["raiz"], "$", errors)
+        return [("$", "la raiz debe ser un objeto")], []
+    check_object(doc, rules["raiz"], "$", errors, warnings)
     if "usuarios" not in doc:
         errors.append(("$.usuarios", "campo obligatorio ausente"))
     elif not isinstance(doc["usuarios"], list):
         errors.append(("$.usuarios", "debe ser un arreglo"))
     else:
-        check_array(doc["usuarios"], rules["usuarios"], "$.usuarios", errors)
+        if not doc["usuarios"]:
+            errors.append(("$.usuarios", "no hay usuarios: el RIPS debe contener servicios prestados (RVG03)"))
+        check_array(doc["usuarios"], rules["usuarios"], "$.usuarios", errors, warnings)
         for i, u in enumerate(doc["usuarios"]):
             base = f"$.usuarios[{i}]"
+            for name, other, value in rules.get("obligatorio_si", []) if isinstance(u, dict) else []:
+                if u.get(other) == value and name in u and u[name] in (None, ""):
+                    errors.append((f"{base}.{name}", f"obligatorio cuando {other} es {value}"))
+            for name, other, value in rules.get("null_si_no", []) if isinstance(u, dict) else []:
+                if other in u and u[other] != value and u.get(name) not in (None, ""):
+                    errors.append((f"{base}.{name}", f"debe ser null cuando {other} no es {value}"))
             svc = u.get("servicios") if isinstance(u, dict) else None
             if not isinstance(svc, dict):
                 errors.append((f"{base}.servicios", "campo obligatorio ausente o no es objeto"))
                 continue
+            if not any(svc.get(s) for s in SECTIONS):
+                errors.append((f"{base}.servicios", "debe tener al menos un registro de servicios (RVG07)"))
+            for s in svc:
+                if s not in SECTIONS:
+                    errors.append((f"{base}.servicios.{s}", "seccion desconocida, su contenido no se valida"))
             for s in SECTIONS:
                 if s in svc:
-                    check_array(svc[s], rules["servicios"][s], f"{base}.servicios.{s}", errors)
-    return errors
+                    check_array(svc[s], rules["servicios"][s], f"{base}.servicios.{s}", errors, warnings)
+    failed = {p for p, _ in errors}  # an empty field that needs a value is an error: do not also suggest null
+    return errors, [w for w in warnings if w[0] not in failed]
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="rips-948-validator", description=__doc__.splitlines()[0])
@@ -105,20 +144,21 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
-        doc = json.loads(Path(a.file).read_text(encoding="utf-8"))
+        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2
-    errors = validate(doc, rules)
+    errors, warnings = validate(doc, rules)
     if a.json:
         print(json.dumps({"rules": rules["version"], "valid": not errors,
-                          "errors": [{"path": p, "message": m} for p, m in errors]}, ensure_ascii=False, indent=2))
-    elif errors:
+                          "errors": [{"path": p, "message": m} for p, m in errors],
+                          "warnings": [{"path": p, "message": m} for p, m in warnings]}, ensure_ascii=False, indent=2))
+    else:
         for p, m in errors:
             print(f"{p}: {m}")
-        print(f"{len(errors)} error(es) [{rules['version']}]")
-    else:
-        print(f"OK [{rules['version']}]")
+        for p, m in warnings:
+            print(f"{p}: aviso: {m}")
+        print(f"{len(errors)} error(es) [{rules['version']}]" if errors else f"OK [{rules['version']}]")
     return 1 if errors else 0
 
 if __name__ == "__main__":
