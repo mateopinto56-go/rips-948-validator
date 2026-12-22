@@ -7,7 +7,7 @@
   "usuarios": [
     {
       "tipoDocumentoIdentificacion": "CC",
-      "numDocumentoIdentificacion": "1000000001",
+      "numDocumentoIdentificacion": "9999999991",
       "tipoUsuario": "01",
       "fechaNacimiento": "15/01/1990",
       "codSexo": "F",
@@ -35,7 +35,7 @@
             "codDiagnosticoRelacionado3": null,
             "tipoDiagnosticoPrincipal": "01",
             "tipoDocumentoIdentificacion": "CC",
-            "numDocumentoIdentificacion": "2000000002",
+            "numDocumentoIdentificacion": "9999999992",
             "vrServicio": "0",
             "conceptoRecaudo": "05",
             "valorPagoModerador": 0,
@@ -47,7 +47,7 @@
     },
     {
       "tipoDocumentoIdentificacion": "CC",
-      "numDocumentoIdentificacion": "1000000001",
+      "numDocumentoIdentificacion": "9999999991",
       "tipoUsuario": "01",
       "fechaNacimiento": "1990-01-15",
       "codSexo": "F",
@@ -76,7 +76,7 @@
             "codDiagnosticoRelacionado3": null,
             "tipoDiagnosticoPrincipal": "01",
             "tipoDocumentoIdentificacion": "CC",
-            "numDocumentoIdentificacion": "2000000002",
+            "numDocumentoIdentificacion": "9999999992",
             "vrServicio": 0,
             "conceptoRecaudo": "05",
             "valorPagoModerador": 0,

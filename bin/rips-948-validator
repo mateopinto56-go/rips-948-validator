@@ -3,48 +3,73 @@
 
   rips-948-validator FILE [--json] [--rules NAME]
 
-Rules live in rules/<NAME>.json (default: res-948-2026). Exit codes: 0 no errors (there may be warnings), 1 errors found, 2 usage or unreadable input.
+Follows version 004 of Documento Técnico 1 (Resolución 948 de 2026), published on 15 December 2026.
+Sigue la versión 004 del Documento Técnico 1 (Resolución 948 de 2026), publicada el 15 de diciembre de 2026.
+
+Rules live in rules/<NAME>.json (default: res-948-2026-v004; res-948-2026 is the first version, 29 April 2026). Exit codes: 0 no errors (there may be warnings), 1 errors found, 2 usage or unreadable input.
 """
-import argparse, json, math, re, sys
+import argparse, json, math, re, sys, unicodedata
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
-DEFAULT_RULES = "res-948-2026"
+DEFAULT_RULES = "res-948-2026-v004"
 SECTIONS = ("consultas", "procedimientos", "urgencias", "hospitalizacion", "recienNacidos", "medicamentos", "otrosServicios")
+INVISIBLE = "\u034f\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0"  # blank, but Unicode files them as letters, marks or symbols
+
+def has_invisible(v):
+    """True if v has a control, format (U+200B, U+FEFF...), variation selector or blank filler character."""
+    return any(unicodedata.category(c) in ("Cc", "Cf") or c in INVISIBLE or "\ufe00" <= c <= "\ufe0f" for c in v)
 
 def parse_spec(spec):
-    """'C:0,19-25@dt' -> (type, [(lo, hi)] or None, flag)"""
+    """'C:0,19-25@dt' -> (type, [(lo, hi)] or None, None, flag); 'N:0-24(10,14)' -> ('N', [(0, 24)], (10, 14), '')"""
     spec, _, flag = spec.partition("@")
     typ, size = spec.split(":")
+    size, _, parts = size.partition("(")
+    decimals = tuple(map(int, parts.rstrip(")").split(","))) if parts else None
     if size == "*":
-        return typ, None, flag
+        return typ, None, decimals, flag
     ranges = []
     for part in size.split(","):
         lo, _, hi = part.partition("-")
         ranges.append((int(lo), int(hi or lo)))
-    return typ, ranges, flag
+    return typ, ranges, decimals, flag
 
 def check_value(v, spec):
     """Return an error message for value v against spec, or None."""
-    typ, ranges, flag = parse_spec(spec)
+    typ, ranges, decimals, flag = parse_spec(spec)
     nullable = ranges is None or any(lo == 0 for lo, _ in ranges)
     if v is None:
         return None if nullable else "no puede ser null"
     if typ == "C":
         if not isinstance(v, str):
             return "debe ser cadena (entre comillas)"
+        if any("\ud800" <= c <= "\udfff" for c in v):  # half of a pair, from an escape like \ud800
+            return "lleva un caracter Unicode incompleto"
         if v != v.strip():
             return "no debe llevar espacios de relleno"
+        if not nullable and has_invisible(v):
+            return "no debe llevar caracteres invisibles"
         size = len(v)
     else:
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)):
+        if isinstance(v, bool) or not isinstance(v, (int, Decimal)):  # a float here is NaN or infinity, see read_number
             return "debe ser numero (sin comillas)"
         if v < 0:
             return "no puede ser negativo"
         if flag == "pos" and v == 0:
             return "debe ser mayor que cero"
-        size = len(str(int(abs(v))))
+        if not decimals and v != int(v):
+            return "debe ser un numero entero, sin fracciones"
+        if flag[:1].isdigit():
+            lo, hi = map(int, flag.split("-"))
+            if not lo <= v <= hi:
+                return f"debe estar entre {lo} y {hi}"
+        size = len(str(int(v)))
+        if decimals:
+            places = max(0, -v.as_tuple().exponent) if isinstance(v, Decimal) else 0  # as written: 0.50 has 2
+            if size > decimals[0] or places > decimals[1]:
+                return f"{size} cifras enteras y {places} decimales, se admiten hasta {decimals[0]} y {decimals[1]}"
     if ranges is not None and not (v == "" and nullable) and not any(lo <= size <= hi for lo, hi in ranges):
         return f"tamano {size} fuera de lo permitido ({spec.split(':')[1].split('@')[0]})"
     if v == "":
@@ -59,6 +84,16 @@ def check_value(v, spec):
         except ValueError:
             return "formato invalido, se espera " + ("AAAA-MM-DD HH:MM" if flag == "dt" else "AAAA-MM-DD")
     return None
+
+def read_number(text):
+    """Exact value of a JSON number with a point or an exponent: float rounds 5000.0000000000000001 to 5000.0."""
+    try:
+        return Decimal(text) if math.isfinite(float(text)) else math.inf
+    except ArithmeticError:  # the exponent does not fit in Decimal either
+        digits, _, exponent = text.lower().partition("e")
+        if digits.strip("-0."):
+            return math.nan
+        return Decimal("0e-999999" if exponent.startswith("-") else 0)  # zero, whatever its exponent
 
 def unique_keys(pairs):
     """json keeps only the last repeated key, so the earlier value would never be validated."""
@@ -75,9 +110,10 @@ def check_object(obj, fields, path, errors, warnings):
         return
     for name, spec in fields.items():
         if name not in obj:
-            errors.append((f"{path}.{name}", "campo obligatorio ausente"))
+            if not spec.startswith("?"):
+                errors.append((f"{path}.{name}", "campo obligatorio ausente"))
             continue
-        spec, _, zero_if = spec.partition(";")  # "N:1-10@pos;campo=valor": zero is allowed when campo is valor
+        spec, _, zero_if = spec.lstrip("?").partition(";")  # "N:1-10@pos;campo=valor": zero is allowed when campo is valor
         other, _, value = zero_if.partition("=")
         if zero_if and obj.get(other) == value:
             spec = spec.partition("@")[0]
@@ -87,12 +123,21 @@ def check_object(obj, fields, path, errors, warnings):
         elif obj[name] == "":
             warnings.append((f"{path}.{name}", 'cadena vacia "", la norma pide null cuando no hay dato'))
 
-def check_array(items, fields, path, errors, warnings):
+def check_array(items, fields, path, errors, warnings, notices=()):
     if not isinstance(items, list):
         errors.append((path, "debe ser un arreglo"))
         return
     for i, item in enumerate(items):
-        check_object(item, fields, f"{path}[{i}]", errors, warnings)
+        found = []
+        check_object(item, fields, f"{path}[{i}]", errors, found)
+        for name, other, values, pattern, reason in notices if isinstance(item, dict) else ():
+            v, o = item.get(name), item.get(other)
+            applies = o not in (None, "") if values is None else o in values
+            present = name in item or fields.get(name, "").startswith("?")  # a missing optional field counts as empty
+            if present and applies and (v in (None, "") or isinstance(v, str) and (has_invisible(v) or not re.fullmatch(pattern, v))):
+                found = [w for w in found if w[0] != f"{path}[{i}].{name}"]  # not "use null" as well
+                found.append((f"{path}[{i}].{name}", reason))
+        warnings += found
     for name, spec in fields.items():
         if spec.endswith("@seq"):
             got = [it.get(name) for it in items if isinstance(it, dict)]
@@ -102,6 +147,7 @@ def check_array(items, fields, path, errors, warnings):
 def validate(doc, rules):
     """Return (errors, warnings), each a list of (path, message)."""
     errors, warnings = [], []
+    notices = rules.get("avisos", {})
     if not isinstance(doc, dict):
         return [("$", "la raiz debe ser un objeto")], []
     check_object(doc, rules["raiz"], "$", errors, warnings)
@@ -112,15 +158,18 @@ def validate(doc, rules):
     else:
         if not doc["usuarios"]:
             errors.append(("$.usuarios", "no hay usuarios: el RIPS debe contener servicios prestados (RVG03)"))
-        check_array(doc["usuarios"], rules["usuarios"], "$.usuarios", errors, warnings)
+        check_array(doc["usuarios"], rules["usuarios"], "$.usuarios", errors, warnings, notices.get("usuarios", ()))
         for i, u in enumerate(doc["usuarios"]):
             base = f"$.usuarios[{i}]"
             for name, other, value in rules.get("obligatorio_si", []) if isinstance(u, dict) else []:
                 if u.get(other) == value and name in u and u[name] in (None, ""):
                     errors.append((f"{base}.{name}", f"obligatorio cuando {other} es {value}"))
+                elif u.get(other) == value and isinstance(u.get(name), str) and has_invisible(u[name]):
+                    errors.append((f"{base}.{name}", "no debe llevar caracteres invisibles"))
             for name, other, value in rules.get("null_si_no", []) if isinstance(u, dict) else []:
-                if other in u and u[other] != value and u.get(name) not in (None, ""):
-                    errors.append((f"{base}.{name}", f"debe ser null cuando {other} no es {value}"))
+                values = value if isinstance(value, list) else [value]
+                if other in u and u[other] not in values and u.get(name) not in (None, ""):
+                    errors.append((f"{base}.{name}", f"debe ser null cuando {other} no es {' ni '.join(values)}"))
             svc = u.get("servicios") if isinstance(u, dict) else None
             if not isinstance(svc, dict):
                 errors.append((f"{base}.servicios", "campo obligatorio ausente o no es objeto"))
@@ -132,27 +181,31 @@ def validate(doc, rules):
                     errors.append((f"{base}.servicios.{s}", "seccion desconocida, su contenido no se valida"))
             for s in SECTIONS:
                 if s in svc:
-                    check_array(svc[s], rules["servicios"][s], f"{base}.servicios.{s}", errors, warnings)
+                    check_array(svc[s], rules["servicios"][s], f"{base}.servicios.{s}", errors, warnings, notices.get(s, ()))
     failed = {p for p, _ in errors}  # an empty field that needs a value is an error: do not also suggest null
     return errors, [w for w in warnings if w[0] not in failed]
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="rips-948-validator", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="rips-948-validator", formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 description="\n".join(__doc__.splitlines()[i] for i in (0, 4, 5)))
     ap.add_argument("file")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--rules", default=DEFAULT_RULES, help="rules file name in rules/ (default %(default)s)")
     a = ap.parse_args(argv)
     try:
         rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
-        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
+        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys, parse_float=read_number)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
+        return 2
+    except RecursionError:
+        print("error: el JSON tiene demasiados niveles anidados", file=sys.stderr)
         return 2
     errors, warnings = validate(doc, rules)
     if a.json:
         print(json.dumps({"rules": rules["version"], "valid": not errors,
                           "errors": [{"path": p, "message": m} for p, m in errors],
-                          "warnings": [{"path": p, "message": m} for p, m in warnings]}, ensure_ascii=False, indent=2))
+                          "warnings": [{"path": p, "message": m} for p, m in warnings]}, indent=2))
     else:
         for p, m in errors:
             print(f"{p}: {m}")
@@ -162,4 +215,6 @@ def main(argv=None):
     return 1 if errors else 0
 
 if __name__ == "__main__":
+    if sys.stdout:  # None when closed; a key from the file may not fit in the console's encoding
+        sys.stdout.reconfigure(errors="backslashreplace")
     sys.exit(main())

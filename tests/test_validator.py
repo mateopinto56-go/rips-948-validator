@@ -1,18 +1,19 @@
-import json, subprocess, tempfile, unittest
+import json, os, re, subprocess, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "bin" / "rips-948-validator"
 EX = ROOT / "examples"
+FIRST = ("--rules", "res-948-2026")  # Documento Técnico 1, first version (29 April 2026); the default is version 004
 
-def run(*a):
-    return subprocess.run(["python3", str(BIN), *map(str, a)], capture_output=True, text=True)
+def run(*a, env=None):
+    return subprocess.run(["python3", str(BIN), *map(str, a)], capture_output=True, encoding="latin-1" if env else None, text=True, env=env)
 
-def run_text(text, *a, encoding="utf-8"):
+def run_text(text, *a, encoding="utf-8", env=None):
     with tempfile.TemporaryDirectory() as tmp:
         f = Path(tmp) / "rips.json"
         f.write_text(text, encoding=encoding)
-        return run(f, *a)
+        return run(f, *a, env=env)
 
 class Validator(unittest.TestCase):
     def test_valid_example(self):
@@ -32,7 +33,7 @@ class Validator(unittest.TestCase):
         r = run(EX / "invalido.sintetico.json", "--json")
         out = json.loads(r.stdout)
         self.assertFalse(out["valid"])
-        self.assertEqual(out["rules"], "res-948-2026")
+        self.assertEqual(out["rules"], "res-948-2026-v004")
         self.assertEqual(len(out["errors"]), 7)
 
     def test_null_only_where_allowed(self):
@@ -57,6 +58,12 @@ class Validator(unittest.TestCase):
     def test_unreadable_input(self):
         self.assertEqual(run("no-existe.json").returncode, 2)
 
+    def test_deeply_nested_json_is_unreadable_not_a_crash(self):
+        for text in ("[" * 200000, "[" * 200000 + "]" * 200000, '{"a":' * 200000):
+            r = run_text(text)
+            self.assertEqual(r.returncode, 2, r.stderr[-300:])
+            self.assertEqual(r.stderr, "error: el JSON tiene demasiados niveles anidados\n")
+
     def test_unknown_rules(self):
         self.assertEqual(run(EX / "valido.sintetico.json", "--rules", "nope").returncode, 2)
 
@@ -73,6 +80,25 @@ class Validator(unittest.TestCase):
             self.assertEqual(r.returncode, 1, value + r.stderr)
             self.assertIn("$.usuarios[0].consecutivo: debe ser numero", r.stdout)
 
+    def test_keys_that_the_console_cannot_print_are_not_a_crash(self):
+        for key in ("\ud800", "\u00f1"):
+            d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+            d["usuarios"][0]["servicios"][key] = []
+            for codec in ("ascii", "cp1252", "utf-8"):
+                env = {**os.environ, "PYTHONIOENCODING": codec}
+                r = run_text(json.dumps(d), env=env)
+                self.assertEqual((r.returncode, r.stderr), (1, ""), codec)
+                self.assertIn("seccion desconocida", r.stdout)
+                r = run_text(json.dumps(d), "--json", env=env)
+                self.assertEqual((r.returncode, r.stderr), (1, ""), codec)
+                self.assertEqual(json.loads(r.stdout)["errors"][0]["path"], f"$.usuarios[0].servicios.{key}")
+
+    def test_half_a_unicode_character_is_an_error(self):
+        for value in ("\ud800" * 6, "89020\udfff"):
+            self.assertIn("codConsulta: lleva un caracter Unicode incompleto", self.check({"consultas": [self.consulta(codConsulta=value)]}))
+        self.assertIn("numAutorizacion: lleva un caracter", self.check({"consultas": [self.consulta(numAutorizacion="\ud800")]}))
+        self.assertIn("OK", self.check({"consultas": [self.consulta(numAutorizacion="\U0001f600")]}))  # a full pair in the file
+
     def test_unknown_service_section_is_an_error(self):
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
         d["usuarios"][0]["servicios"]["Consultas"] = [{}]
@@ -86,15 +112,15 @@ class Validator(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn("clave repetida en el JSON: 'consultas'", r.stderr)
 
-    def check(self, servicios, **usuario):
+    def check(self, servicios, *a, **usuario):
         """Errors for the valid example reduced to one user with these services. All data is invented."""
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
         u = {**d["usuarios"][0], "codZonaTerritorialResidencia": "01", "registroSIRAS": None, **usuario}
         d["usuarios"] = [{**u, "servicios": servicios}]
-        return self.errors(d)
+        return self.errors(d, *a)
 
-    def errors(self, d):
-        r = run_text(json.dumps(d))
+    def errors(self, d, *a):
+        r = run_text(json.dumps(d), *a)
         self.assertIn(r.returncode, (0, 1), r.stderr)
         return r.stdout
 
@@ -110,7 +136,7 @@ class Validator(unittest.TestCase):
                      "causaMotivoAtencion": "38", "codDiagnosticoPrincipal": "K359",
                      "condicionDestinoUsuarioEgreso": "01", "fechaEgreso": "2026-06-10 18:00", "consecutivo": 1}
         nacido = {"codPrestador": "110000000001", "tipoDocumentoIdentificacion": "CN",
-                  "numDocumentoIdentificacion": "3000000003", "fechaNacimiento": "2026-06-10 09:30",
+                  "numDocumentoIdentificacion": "9999999995", "fechaNacimiento": "2026-06-10 09:30",
                   "edadGestacional": 39, "numConsultasCPrenatal": 6, "codSexoBiologico": "02", "peso": 3100,
                   "condicionDestinoUsuarioEgreso": "01", "fechaEgreso": "2026-06-11 09:30", "consecutivo": 1}
         cases = {
@@ -137,7 +163,7 @@ class Validator(unittest.TestCase):
             self.assertIn("codZonaTerritorialResidencia: obligatorio cuando codPaisResidencia es 170",
                           self.check(ok, codZonaTerritorialResidencia=empty))
             self.assertIn("registroSIRAS: obligatorio cuando tipoUsuario es 10",
-                          self.check(ok, tipoUsuario="10", registroSIRAS=empty))
+                          self.check(ok, *FIRST, tipoUsuario="10", registroSIRAS=empty))
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
         for name in ("codZonaTerritorialResidencia", "registroSIRAS"):
             d["usuarios"][0].pop(name, None)
@@ -195,11 +221,11 @@ class Validator(unittest.TestCase):
         self.assertIn("numConsultasCPrenatal: tamano 3",
                       self.check({"recienNacidos": [{"numConsultasCPrenatal": 100}]}))
 
-    def test_siras_must_be_null_unless_user_type_is_10(self):
+    def test_siras_must_be_null_unless_user_type_is_10(self):  # first version
         ok = {"consultas": [self.consulta()]}
         for tipo in ("01", "14"):
             self.assertIn("$.usuarios[0].registroSIRAS: debe ser null cuando tipoUsuario no es 10",
-                          self.check(ok, tipoUsuario=tipo, registroSIRAS="SINTETICO1"))
+                          self.check(ok, *FIRST, tipoUsuario=tipo, registroSIRAS="SINTETICO1"))
         out = self.check(ok, registroSIRAS="")
         self.assertIn("registroSIRAS: aviso", out)
         self.assertIn("OK", out)
@@ -212,12 +238,104 @@ class Validator(unittest.TestCase):
             self.assertIn("OK", self.check({"consultas": [self.consulta(codServicio=value)]}))
 
     def test_every_field_cites_the_norm(self):
-        rules = json.loads((ROOT / "rules" / "res-948-2026.json").read_text(encoding="utf-8"))
-        cited = rules.get("fuente_campos", {})
-        sections = {"raiz": rules["raiz"], "usuarios": rules["usuarios"], **rules["servicios"]}
-        self.assertEqual(set(cited), {f"{s}.{name}" for s, fields in sections.items() for name in fields})
-        for path, source in cited.items():
-            self.assertRegex(source, r"^seccion 4\.\d(\.\d)?, campo [A-Z]\d\d, pag\. \d+", path)
+        for file in (ROOT / "rules").glob("*.json"):
+            rules = json.loads(file.read_text(encoding="utf-8"))
+            self.assertEqual(rules["version"], file.stem)
+            cited = rules.get("fuente_campos", {})
+            sections = {"raiz": rules["raiz"], "usuarios": rules["usuarios"], **rules["servicios"]}
+            self.assertEqual(set(cited), {f"{s}.{name}" for s, fields in sections.items() for name in fields})
+            for path, source in cited.items():
+                self.assertRegex(source, r"^seccion 4\.\d(\.\d)?, campo [A-Z]\d\d, pag\. \d+", path)
+
+    # Documento Técnico 1, version 004 against the first one: one test per difference in what this program checks.
+
+    def test_v004_consultation_value_has_1_to_15_digits(self):  # field C17
+        big = {"consultas": [self.consulta(vrServicio=123456789012345)]}
+        self.assertIn("OK", self.check(big))
+        self.assertIn("vrServicio: tamano 15", self.check(big, *FIRST))
+        self.assertIn("vrServicio: tamano 16", self.check({"consultas": [self.consulta(vrServicio=1234567890123456)]}))
+
+    def test_v004_consultation_value_cannot_be_null(self):  # field C17: the minimum went from 0 to 1
+        none = {"consultas": [self.consulta(vrServicio=None)]}
+        self.assertIn("vrServicio: no puede ser null", self.check(none))
+        self.assertNotIn("vrServicio", self.check(none, *FIRST))
+
+    def test_v004_mipres_delivery_id_has_1_to_19_characters(self):  # fields P03, M03 and S03
+        for section in ("procedimientos", "medicamentos", "otrosServicios"):
+            for size in (1, 7, 19):
+                self.assertNotIn("idMIPRES", self.check({section: [{"idMIPRES": "9" * size}]}), section)
+            for size in (20, 25):
+                self.assertIn(f"{section}[0].idMIPRES: tamano {size}", self.check({section: [{"idMIPRES": "9" * size}]}))
+            self.assertIn(f"{section}[0].idMIPRES: tamano 7", self.check({section: [{"idMIPRES": "9" * 7}]}, *FIRST))
+            self.assertNotIn("idMIPRES", self.check({section: [{"idMIPRES": None}]}), section)
+
+    def test_v004_authorization_is_the_mipres_prescription(self):  # field P04
+        def out(size, mipres, *a):
+            return self.check({"procedimientos": [{"idMIPRES": mipres, "numAutorizacion": "9" * size if size else None}]}, *a)
+        for size in (0, 9, 30):
+            self.assertIn("procedimientos[0].numAutorizacion: aviso: con idMIPRES informado", out(size, "9999999"))
+            self.assertNotIn("numAutorizacion", out(size, None))
+        self.assertNotIn("numAutorizacion", out(20, "9999999"))
+        self.assertNotIn("numAutorizacion", out(9, "9" * 19, *FIRST))
+
+    def test_v004_siras_is_for_user_types_10_and_14(self):  # field U12
+        ok = {"consultas": [self.consulta()]}
+        for tipo in ("10", "14"):
+            out = self.check(ok, tipoUsuario=tipo, registroSIRAS="SINTETICO1")
+            self.assertIn("OK", out)
+            self.assertNotIn("aviso", out)
+        self.assertIn("registroSIRAS: debe ser null cuando tipoUsuario no es 10 ni 14",
+                      self.check(ok, tipoUsuario="01", registroSIRAS="SINTETICO1"))
+
+    def test_v004_missing_siras_is_a_warning(self):  # rule RVC095: rejection in the first version, notification in 004
+        ok = {"consultas": [self.consulta()]}
+        for tipo in ("10", "14"):
+            for empty in (None, ""):
+                out = self.check(ok, tipoUsuario=tipo, registroSIRAS=empty)
+                self.assertIn("OK", out)
+                self.assertEqual(out.count("registroSIRAS: aviso: falta el registro SIRAS"), 1)
+                self.assertNotIn("la norma pide null", out)
+        self.assertNotIn("aviso", self.check(ok, tipoUsuario="01", registroSIRAS=None))
+
+    def test_v004_document_type_si_has_10_digits(self):  # field U02
+        ok = {"consultas": [self.consulta()]}
+        for number in ("9" * 9, "9" * 11, "99999-9999"):
+            out = self.check(ok, tipoDocumentoIdentificacion="SI", numDocumentoIdentificacion=number)
+            self.assertIn("usuarios[0].numDocumentoIdentificacion: aviso: con el tipo de documento SI", out)
+            self.assertIn("OK", out)
+        self.assertNotIn("aviso", self.check(ok, tipoDocumentoIdentificacion="SI", numDocumentoIdentificacion="9999999991"))
+        self.assertNotIn("aviso", self.check(ok, tipoDocumentoIdentificacion="PA", numDocumentoIdentificacion="9" * 9))
+        self.assertNotIn("aviso", self.check(ok, *FIRST, tipoDocumentoIdentificacion="SI", numDocumentoIdentificacion="9" * 9))
+
+    def test_v004_newborn_weight_is_400_to_6000_grams(self):  # field N08, rule RVC058
+        for value in (400, 499, 5001, 6000):
+            self.assertNotIn("peso", self.check({"recienNacidos": [{"peso": value}]}))
+        for value in (399, 6001):
+            self.assertIn("recienNacidos[0].peso: debe estar entre 400 y 6000", self.check({"recienNacidos": [{"peso": value}]}))
+
+    def test_v004_time_grows_with_the_number_of_warnings_not_its_square(self):
+        import runpy, time
+        check_array = runpy.run_path(str(BIN))["check_array"]
+        users, warnings = [{"registroSIRAS": "", "tipoUsuario": "10"}] * 20000, []
+        start = time.process_time()
+        check_array(users, {"registroSIRAS": "C:0,1-60"}, "$.usuarios", [], warnings, [["registroSIRAS", "tipoUsuario", ["10"], ".+", "falta"]])
+        self.assertLess(time.process_time() - start, 2)
+        self.assertEqual(warnings, [(f"$.usuarios[{i}].registroSIRAS", "falta") for i in range(20000)])
+
+    def test_v004_own_warnings_say_that_it_can_be_a_rejection(self):  # fields U02 and P04: the PDF gives no severity
+        out = self.check({"procedimientos": [{"idMIPRES": "9999999", "numAutorizacion": None}]},
+                         tipoDocumentoIdentificacion="SI", numDocumentoIdentificacion="9" * 9)
+        for field in ("U02", "P04"):
+            self.assertIn(f"(campo {field}); puede ser rechazo", out)
+
+    def test_help_says_which_version_of_the_annex(self):
+        out = run("--help").stdout
+        for text in ("version 004", "15 December 2026", "versión 004", "15 de diciembre de 2026"):
+            self.assertIn(text, out)
+
+    def test_help_does_not_crash_on_an_ascii_console(self):  # the text has accents
+        r = run("--help", env={**os.environ, "PYTHONIOENCODING": "ascii"})
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
 
     def test_empty_string_is_a_warning_not_an_error(self):
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
@@ -254,6 +372,71 @@ class Validator(unittest.TestCase):
                       self.check({"medicamentos": [self.medicamento(diasTratamiento=0)]}))
         self.assertIn("OK", self.check({"medicamentos": [self.medicamento(diasTratamiento=1)]}))
 
+    def test_treatment_days_are_whole_days(self):  # field M15: no fractions, round up
+        for value in (0.5, 1.5, 30.25):
+            self.assertIn("medicamentos[0].diasTratamiento: debe ser un numero entero",
+                          self.check({"medicamentos": [self.medicamento(diasTratamiento=value)]}))
+        for value in (1.0, 30, 365):
+            self.assertIn("OK", self.check({"medicamentos": [self.medicamento(diasTratamiento=value)]}))
+
+    def with_number(self, section, name, text, *a):
+        """Errors for one record whose field is this number, written exactly like this in the file."""
+        record = {"consultas": self.consulta, "medicamentos": self.medicamento}.get(section, lambda **c: c)
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        d["usuarios"] = [{**d["usuarios"][0], "servicios": {section: [record(**{name: "@"})]}}]
+        r = run_text(json.dumps(d).replace('"@"', text), *a)
+        self.assertIn(r.returncode, (0, 1), r.stderr)
+        return r.stdout
+
+    def test_numbers_take_no_decimals(self):  # section 1.5: 1,105.13 "No es posible" in 0-11 and 1-11
+        for version in ("res-948-2026", "res-948-2026-v004"):
+            rules = json.loads((ROOT / "rules" / f"{version}.json").read_text(encoding="utf-8"))
+            fields = [(s, n) for s, f in rules["servicios"].items() for n, spec in f.items()
+                      if spec.startswith("N") and n != "concentracionMedicamento"]
+            self.assertEqual(len(fields), 27)
+            for section, name in fields:
+                self.assertIn(f"{section}[0].{name}: debe ser un numero entero", self.with_number(section, name, "328.7", "--rules", version))
+        for text in ("5000.50", "5000.0000000000000001", "1e-400", "50005e-1"):
+            self.assertIn("consultas[0].vrServicio: debe ser un numero entero", self.with_number("consultas", "vrServicio", text))
+
+    def test_concentration_has_up_to_10_whole_digits_and_14_decimals(self):  # field M10: 0-24 (10,14)
+        for text in ("0", "0.5", "10", "1234567890", "0.12345678901234", "1234567890.12345678901234", "5e-14", "1.5e3"):
+            self.assertIn("OK", self.with_number("medicamentos", "concentracionMedicamento", text), text)
+        self.assertIn("OK", self.with_number("medicamentos", "concentracionMedicamento", "null"))
+        for text, whole, places in (("12345678901", 11, 0), ("12345678901234", 14, 0), ("12345678901.5", 11, 1), ("0.123456789012345", 1, 15),
+                                    ("1234567890.123456789012345", 10, 15), ("5e-15", 1, 15), ("1e10", 11, 0)):
+            for a in ((), FIRST):
+                self.assertIn(f"medicamentos[0].concentracionMedicamento: {whole} cifras enteras y {places} decimales",
+                              self.with_number("medicamentos", "concentracionMedicamento", text, *a))
+
+    def test_whole_numbers_are_accepted_however_they_are_written(self):
+        for text in ("0", "0.0", "0e400", "5000", "5000.0", "5000.00", "5e3", "5E+3", "1.5e3", "50000e-1", "9999999999", "9999999999.0"):
+            self.assertIn("OK", self.with_number("consultas", "vrServicio", text), text)
+        self.assertIn("OK", self.with_number("medicamentos", "vrServicio", "999999999999999"))
+        self.assertIn("medicamentos[0].vrServicio: tamano 16", self.with_number("medicamentos", "vrServicio", "9999999999999999"))
+        self.assertIn("medicamentos[0].vrServicio: tamano 30", self.with_number("medicamentos", "vrServicio", "9" * 30 + ".0"))
+
+    def test_extreme_exponents_are_errors_not_a_crash(self):
+        for text in ("1e400", "1e" + "9" * 30, "1e-" + "9" * 30, "0." + "0" * 5000 + "1", "9" * 5000 + ".5"):
+            self.assertIn("consultas[0].vrServicio: debe ser", self.with_number("consultas", "vrServicio", text), text[:20])
+
+    def test_invisible_characters_in_required_fields_are_errors(self):
+        ok = {"consultas": [self.consulta()]}
+        msg = "no debe llevar caracteres invisibles"
+        for char in "\u200b\u200d\u2060\ufeff\u00ad\u202e\u3164\u2800\ufe0f\0":
+            with self.subTest(char=f"U+{ord(char):04X}"):
+                self.assertIn(f"codConsulta: {msg}", self.check({"consultas": [self.consulta(codConsulta=char * 6)]}))
+                self.assertIn(f"codConsulta: {msg}", self.check({"consultas": [self.consulta(codConsulta="89020" + char)]}))
+                self.assertIn(f"codMunicipioResidencia: {msg}", self.check(ok, codMunicipioResidencia=char * 5))
+                self.assertIn(f"registroSIRAS: {msg}", self.check(ok, *FIRST, tipoUsuario="10", registroSIRAS=char))
+                self.assertIn("registroSIRAS: aviso", self.check(ok, tipoUsuario="10", registroSIRAS=char))
+
+    def test_invisible_check_leaves_other_text_alone(self):
+        self.assertIn("OK", self.check({"consultas": [self.consulta(numDocumentoIdentificacion="\u00d1A\u00d1\u00c9-1 2")]}))
+        self.assertIn("OK", self.check({"medicamentos": [self.medicamento(nomTecnologiaSalud="Acido\u200b f\u00f3lico")]}))
+        self.assertIn("OK", self.check({"consultas": [self.consulta()]}, codPaisResidencia="724",
+                                       codMunicipioResidencia=None, codZonaTerritorialResidencia=None))
+
     def test_municipality_is_required_in_colombia(self):
         ok = {"consultas": [self.consulta()]}
         for empty in (None, ""):
@@ -267,6 +450,110 @@ class Validator(unittest.TestCase):
         users = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))["usuarios"]
         ids = {(u["tipoDocumentoIdentificacion"], u["numDocumentoIdentificacion"]) for u in users}
         self.assertEqual(len(ids), len(users))  # RVG12
+
+    def test_identity_numbers_are_plain_filler(self):
+        # A made-up number can still belong to somebody. 222222222 is the one DIAN uses for buyers that cannot be identified
+        # (Resolución 1255 de 2022, art. 19, par. 1), and a document made of nines is filler at first sight. "12" is the short NIT of the invalid example.
+        found = 0
+        for f in [*EX.glob("*.json"), Path(__file__)]:
+            for key, number in re.findall(r'"(numDocumentoIdObligado|numDocumentoIdentificacion)": "([^"]*)"', f.read_text(encoding="utf-8")):
+                found += 1
+                filler = r"222222222|12" if key == "numDocumentoIdObligado" else r"9{9}\d"
+                self.assertRegex(number, "^(%s)$" % filler, f"{f.name}: use filler for {key}")
+        self.assertGreater(found, 8)
+
+    def test_zero_with_a_huge_exponent_is_still_zero(self):
+        doc = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        doc["usuarios"][0]["servicios"]["consultas"][0]["vrServicio"] = "@"
+        text = json.dumps(doc)
+        for zero in ("0e" + "9" * 30, "0E+" + "9" * 30, "0.0e" + "9" * 30, "0e-" + "9" * 30):
+            r = run_text(text.replace('"@"', zero))
+            self.assertEqual(r.returncode, 0, zero + r.stdout + r.stderr)
+        for other in ("1e-" + "9" * 30, "1e" + "9" * 30):
+            r = run_text(text.replace('"@"', other))
+            self.assertIn("consultas[0].vrServicio: debe ser numero", r.stdout, other)
+
+    # Version 004: fields checked only when the file brings them. Every code and name here is made up.
+
+    CIE11 = {"consultas": ("Principal", "Relacionado1", "Relacionado2", "Relacionado3"),
+             "procedimientos": ("Principal", "Relacionado", "Complicacion"),
+             "urgencias": ("Principal", "PrincipalE", "RelacionadoE1", "RelacionadoE2", "RelacionadoE3", "CausaMuerte"),
+             "hospitalizacion": ("Principal", "PrincipalE", "RelacionadoE1", "RelacionadoE2", "RelacionadoE3", "CausaMuerte", "Complicacion"),
+             "recienNacidos": ("Principal", "CausaMuerte"),
+             "medicamentos": ("Principal", "Relacionado"),
+             "otrosServicios": ()}
+
+    def optional_strings(self):
+        """(section, field, shortest, longest) of the 55 text fields: CIE-11 codes and names, and codigoVIDA."""
+        short = {("consultas", "codDiagnosticoRelacionado2CIE11"): 1, ("consultas", "codDiagnosticoRelacionado3CIE11"): 1,
+                 ("procedimientos", "codComplicacionCIE11"): 1, ("consultas", "nomCodDiagnosticoPrincipalCIE11"): 4}
+        for section, kinds in self.CIE11.items():
+            for kind in kinds:
+                name = "Complicacion" if kind == "Complicacion" else "Diagnostico" + kind
+                for prefix, lo, hi in (("cod", 4, 256), ("nomCod", 1, 1000)):
+                    field = f"{prefix}{name}CIE11"
+                    yield section, field, short.get((section, field), lo), hi
+            yield section, "codigoVIDA", 1, 256
+
+    def filled(self, value):
+        """Output for a file where each of the 55 text fields is value(shortest, longest)."""
+        services = {section: [{}] for section in self.CIE11}
+        for section, field, lo, hi in self.optional_strings():
+            services[section][0][field] = value(lo, hi)
+        return self.check(services)
+
+    def assert_in_every_field(self, message, out):
+        for section, field, _, _ in self.optional_strings():
+            with self.subTest(section=section, field=field):
+                self.assertIn(f"{section}[0].{field}: {message}", out)
+
+    def test_v004_optional_fields_are_text(self):
+        self.assertEqual(len(list(self.optional_strings())), 55)
+        for wrong in (12345, True, ["XX00"]):
+            self.assert_in_every_field("debe ser cadena", self.filled(lambda lo, hi: wrong))
+        self.assert_in_every_field("no debe llevar espacios de relleno", self.filled(lambda lo, hi: " INVENTADO"))
+        self.assert_in_every_field("lleva un caracter Unicode incompleto", self.filled(lambda lo, hi: "XX00\ud800"))
+        self.assert_in_every_field("aviso: cadena vacia", self.filled(lambda lo, hi: ""))
+
+    def test_v004_optional_fields_have_the_size_of_the_table(self):
+        self.assert_in_every_field("tamano ", self.filled(lambda lo, hi: "X" * (hi + 1)))
+        for right in (lambda lo, hi: "X" * lo, lambda lo, hi: "X" * hi, lambda lo, hi: None):
+            out = self.filled(right)
+            for section, field, _, _ in self.optional_strings():
+                self.assertNotIn(f"].{field}:", out, section)
+        out = self.filled(lambda lo, hi: "X" * (lo - 1) or None)
+        for section, field, lo, _ in self.optional_strings():
+            self.assertEqual(f"{section}[0].{field}: tamano 3" in out, lo == 4, f"{section}.{field}")
+
+    def test_v004_optional_fields_may_be_absent(self):
+        out = self.check({section: [{}] for section in self.CIE11})
+        self.assertIn("codPrestador: campo obligatorio ausente", out)
+        for word in ("CIE11", "codigoVIDA", "vrDispensacion"):
+            self.assertNotIn(word, out)
+
+    def test_v004_dispensing_value_is_a_whole_number(self):  # fields M28 and S18
+        for section in ("medicamentos", "otrosServicios"):
+            for value, message in (("0", "debe ser numero"), (-1, "no puede ser negativo"), (True, "debe ser numero"),
+                                   (100.5, "debe ser un numero entero"), (10 ** 15, "tamano 16")):
+                self.assertIn(f"{section}[0].vrDispensacion: {message}", self.check({section: [{"vrDispensacion": value}]}))
+            for value in (0, 10 ** 15 - 1, None):
+                self.assertNotIn("vrDispensacion", self.check({section: [{"vrDispensacion": value}]}))
+
+    def test_v004_medicine_cie11_code_needs_its_name(self):  # field M25, mandatory when M24 has a value
+        def out(**changes):
+            return self.check({"medicamentos": [self.medicamento(**changes)]})
+        code, name = "codDiagnosticoPrincipalCIE11", "nomCodDiagnosticoPrincipalCIE11"
+        notice = f"medicamentos[0].{name}: aviso: con {code} informado"
+        for changes in ({code: "XX00"}, {code: "XX00", name: None}, {code: "XX00", name: ""}, {code: "XX00", name: "\u200b"}):
+            self.assertEqual(out(**changes).count(notice), 1, changes)
+            self.assertIn("(campo M25); puede ser rechazo", out(**changes))
+            self.assertIn("OK", out(**changes))
+        for changes in ({}, {code: None, name: None}, {name: None}, {code: "XX00", name: "Diagnostico inventado"}):
+            self.assertNotIn("aviso", out(**changes), changes)
+
+    def test_v004_newborn_document_number_is_not_checked(self):  # field N03: the table says number, the examples bring text
+        for value in ("99999999999999", 99999999999999):
+            self.assertNotIn("numDocumentoIdentificacion", self.check({"recienNacidos": [{"numDocumentoIdentificacion": value}]}))
 
 if __name__ == "__main__":
     unittest.main()
