@@ -34,6 +34,7 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 - Tamaño según la columna «Tamaño» del Documento Técnico 1 (por ejemplo `codConsulta` = 6, `codPrestador` = 12).
 - Fecha `AAAA-MM-DD` (`fechaNacimiento` del usuario) y fecha-hora `AAAA-MM-DD HH:MM`, y que sean fechas reales.
 - `consecutivo`: inicia en 1 y sube de uno en uno, sin repetidos, en `usuarios` y en cada arreglo de servicios.
+- Un nombre de sección desconocido dentro de `servicios` (por ejemplo, mal escrito) se informa como error.
 
 ## Reglas por versión
 

@@ -65,5 +65,12 @@ class Validator(unittest.TestCase):
             self.assertEqual(r.returncode, 1, value + r.stderr)
             self.assertIn("$.usuarios[0].consecutivo: debe ser numero", r.stdout)
 
+    def test_unknown_service_section_is_an_error(self):
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        d["usuarios"][0]["servicios"]["Consultas"] = [{}]
+        r = run_text(json.dumps(d))
+        self.assertEqual(r.returncode, 1, r.stdout)
+        self.assertIn("$.usuarios[0].servicios.Consultas: seccion desconocida", r.stdout)
+
 if __name__ == "__main__":
     unittest.main()

@@ -16,7 +16,7 @@ Exit code 0 = valid, 1 = errors, 2 = unreadable input. `--json` prints machine-r
 
 ## What it checks
 
-Required fields, JSON types, sizes, date (`YYYY-MM-DD`) and date-time (`YYYY-MM-DD HH:MM`) formats and `consecutivo` sequences for the header, `usuarios[]` and every `servicios` section. Rules are one file per annex version in `rules/` (select with `--rules NAME`).
+Required fields, JSON types, sizes, date (`YYYY-MM-DD`) and date-time (`YYYY-MM-DD HH:MM`) formats and `consecutivo` sequences for the header, `usuarios[]` and every `servicios` section. A section name it does not know inside `servicios` (for example a typo) is reported as an error. Rules are one file per annex version in `rules/` (select with `--rules NAME`).
 
 ## Norm source
 

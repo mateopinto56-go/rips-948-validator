@@ -92,6 +92,9 @@ def validate(doc, rules):
             if not isinstance(svc, dict):
                 errors.append((f"{base}.servicios", "campo obligatorio ausente o no es objeto"))
                 continue
+            for s in svc:
+                if s not in SECTIONS:
+                    errors.append((f"{base}.servicios.{s}", "seccion desconocida, su contenido no se valida"))
             for s in SECTIONS:
                 if s in svc:
                     check_array(svc[s], rules["servicios"][s], f"{base}.servicios.{s}", errors)
