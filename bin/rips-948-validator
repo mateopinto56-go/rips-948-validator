@@ -7,6 +7,7 @@ Rules live in rules/<NAME>.json (default: res-948-2026). Exit codes: 0 no errors
 """
 import argparse, json, math, re, sys, unicodedata
 from datetime import datetime
+from decimal import Decimal
 from pathlib import Path
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
@@ -45,15 +46,15 @@ def check_value(v, spec):
             return "no debe llevar caracteres invisibles"
         size = len(v)
     else:
-        if isinstance(v, bool) or not isinstance(v, (int, float)) or (isinstance(v, float) and not math.isfinite(v)):
+        if isinstance(v, bool) or not isinstance(v, (int, Decimal)):  # a float here is NaN or infinity, see read_number
             return "debe ser numero (sin comillas)"
         if v < 0:
             return "no puede ser negativo"
-        if flag in ("pos", "posint") and v == 0:
+        if flag == "pos" and v == 0:
             return "debe ser mayor que cero"
-        if flag == "posint" and v != int(v):
+        if v != int(v):
             return "debe ser un numero entero, sin fracciones"
-        size = len(str(int(abs(v))))
+        size = len(str(int(v)))
     if ranges is not None and not (v == "" and nullable) and not any(lo <= size <= hi for lo, hi in ranges):
         return f"tamano {size} fuera de lo permitido ({spec.split(':')[1].split('@')[0]})"
     if v == "":
@@ -68,6 +69,13 @@ def check_value(v, spec):
         except ValueError:
             return "formato invalido, se espera " + ("AAAA-MM-DD HH:MM" if flag == "dt" else "AAAA-MM-DD")
     return None
+
+def read_number(text):
+    """Exact value of a JSON number with a point or an exponent: float rounds 5000.0000000000000001 to 5000.0."""
+    try:
+        return Decimal(text) if math.isfinite(float(text)) else math.inf
+    except ArithmeticError:  # the exponent does not fit in Decimal either
+        return math.nan
 
 def unique_keys(pairs):
     """json keeps only the last repeated key, so the earlier value would never be validated."""
@@ -155,7 +163,7 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
-        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys)
+        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys, parse_float=read_number)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

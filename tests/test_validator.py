@@ -261,6 +261,36 @@ class Validator(unittest.TestCase):
         for value in (1.0, 30, 365):
             self.assertIn("OK", self.check({"medicamentos": [self.medicamento(diasTratamiento=value)]}))
 
+    def with_number(self, section, name, text):
+        """Errors for one record whose field is this number, written exactly like this in the file."""
+        record = {"consultas": self.consulta, "medicamentos": self.medicamento}.get(section, lambda **c: c)
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        d["usuarios"] = [{**d["usuarios"][0], "servicios": {section: [record(**{name: "@"})]}}]
+        r = run_text(json.dumps(d).replace('"@"', text))
+        self.assertIn(r.returncode, (0, 1), r.stderr)
+        return r.stdout
+
+    def test_numbers_take_no_decimals(self):  # section 1.5: 1,105.13 "No es posible" in 0-11 and 1-11
+        rules = json.loads((ROOT / "rules" / "res-948-2026.json").read_text(encoding="utf-8"))
+        fields = [(s, n) for s, f in rules["servicios"].items() for n, spec in f.items()
+                  if spec.startswith("N") and n != "concentracionMedicamento"]
+        self.assertEqual(len(fields), 27)
+        for section, name in fields:
+            self.assertIn(f"{section}[0].{name}: debe ser un numero entero", self.with_number(section, name, "328.7"))
+        for text in ("5000.50", "5000.0000000000000001", "1e-400", "50005e-1"):
+            self.assertIn("consultas[0].vrServicio: debe ser un numero entero", self.with_number("consultas", "vrServicio", text))
+
+    def test_whole_numbers_are_accepted_however_they_are_written(self):
+        for text in ("0", "0.0", "0e400", "5000", "5000.0", "5000.00", "5e3", "5E+3", "1.5e3", "50000e-1", "9999999999", "9999999999.0"):
+            self.assertIn("OK", self.with_number("consultas", "vrServicio", text), text)
+        self.assertIn("OK", self.with_number("medicamentos", "vrServicio", "999999999999999"))
+        self.assertIn("medicamentos[0].vrServicio: tamano 16", self.with_number("medicamentos", "vrServicio", "9999999999999999"))
+        self.assertIn("medicamentos[0].vrServicio: tamano 30", self.with_number("medicamentos", "vrServicio", "9" * 30 + ".0"))
+
+    def test_extreme_exponents_are_errors_not_a_crash(self):
+        for text in ("1e400", "1e" + "9" * 30, "1e-" + "9" * 30, "0." + "0" * 5000 + "1", "9" * 5000 + ".5"):
+            self.assertIn("consultas[0].vrServicio: debe ser", self.with_number("consultas", "vrServicio", text), text[:20])
+
     def test_invisible_characters_in_required_fields_are_errors(self):
         ok = {"consultas": [self.consulta()]}
         msg = "no debe llevar caracteres invisibles"

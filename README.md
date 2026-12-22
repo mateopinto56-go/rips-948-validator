@@ -35,6 +35,7 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 - `codMunicipioResidencia` y `codZonaTerritorialResidencia` con valor si el país de residencia es Colombia (`170`), y `registroSIRAS` con valor si `tipoUsuario` es `10` y `null` en los demás casos.
 - Al menos un usuario, y al menos un registro de servicios por usuario (RVG03 y RVG07).
 - Tipo: cadena entre comillas (`C`) o número sin comillas (`N`). Ningún número puede ser negativo, y `cantidadMedicamento`, `cantidadOS` y `diasTratamiento` deben ser mayores que cero. La excepción es `cantidadMedicamento` en una preparación magistral (`tipoMedicamento` `03`), donde la norma pide 0 en todos los principios activos menos el primero. `diasTratamiento` va en días completos: la norma pide aproximar hacia arriba, no usar fracciones (campo M15).
+- Números sin decimales: `vrServicio` con `5000.50` da error, porque el Documento Técnico 1 (sección 1.5, pág. 6 y 7) solo admite decimales en los campos cuyo tamaño los trae.
 - Ninguna cadena puede empezar ni terminar con espacios, ni estar hecha solo de espacios.
 - Los campos de tipo cadena que no admiten `null` (y los que pasan a ser obligatorios por el país de residencia o el tipo de usuario) no pueden llevar caracteres invisibles, como el espacio de ancho cero (U+200B) (comprobación propia, no regla de la norma).
 - Tamaño según la columna «Tamaño» del Documento Técnico 1 (por ejemplo `codConsulta` = 6, `codPrestador` = 12). En `cantidadOS` y `numConsultasCPrenatal` la tabla da un solo número (5 y 2) y aquí se toma como máximo, porque la propia norma usa valores más cortos.
@@ -62,7 +63,7 @@ Las reglas viven en un solo archivo por versión del anexo: [`rules/res-948-2026
 - No comprueba que el primer principio activo de una preparación magistral traiga su cantidad.
 - No comprueba que la causa de muerte venga informada cuando el paciente falleció.
 - Los campos CIE-11, `codigoVIDA`, `vrDispensacion` y `numDocumentoIdentificacion` del recién nacido no se validan todavía. Los campos que no están en las reglas se ignoran.
-- Los tamaños numéricos cuentan los dígitos de la parte entera.
+- Un número entero escrito como `5000.0` o `5e3` se lee como 5000 y no da error. No se ha comprobado si el validador oficial lo acepta escrito así.
 - Las versiones posteriores del Documento Técnico 1 no están incorporadas. Frente a la 004 (publicada el 15 de diciembre de 2026), este programa da error al menos en tres casos que esa versión admite: `registroSIRAS` informado cuando `tipoUsuario` es `14` (la 004 lo pide), `idMIPRES` de menos de 19 caracteres y `vrServicio` de consultas de más de 10 cifras.
 - En los campos que admiten `null`, incluido `numFactura`, los caracteres invisibles no se informan.
 

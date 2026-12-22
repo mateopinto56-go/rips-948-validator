@@ -1,7 +1,7 @@
 {
   "version": "res-948-2026",
   "fuente": "Resolucion 948 de 2026 (Minsalud, 14-may-2026), Documento Tecnico 1 'Especificaciones tecnicas de los campos de datos y las reglas de validacion del RIPS como soporte de la FEV en salud', version Lanzamiento, 29-abr-2026, seccion 4 'Detalle de los datos de RIPS'. https://www.minsalud.gov.co/Normatividad_Nuevo/Resolucion%20No%2000948%20de%202026.pdf",
-  "formato": "TIPO:TAMANO. TIPO C=cadena, N=numero. TAMANO: lista separada por comas de n o a-b; 0 permite null (en cadenas, \"\" pasa con aviso); * sin limite. Sufijos: @dt fecha-hora AAAA-MM-DD HH:MM, @d fecha AAAA-MM-DD, @seq consecutivo 1,2,3..., @pos mayor que cero, @posint entero mayor que cero, @pos;campo=valor igual pero admite 0 si ese otro campo del mismo registro tiene ese valor. obligatorio_si: [campo, otro campo, valor] = campo no puede venir vacio cuando el otro tiene ese valor. null_si_no: igual, pero campo debe ser null cuando el otro NO tiene ese valor. fuente_campos: pagina impresa del Documento Tecnico 1 de donde sale cada regla.",
+  "formato": "TIPO:TAMANO. TIPO C=cadena, N=numero sin decimales (pag. 5: la longitud decimal 'sera informada en cada campo'; seccion 1.5, pag. 6: con formato 0-11 o 1-11, informar 1,105.13 'No es posible'). TAMANO: lista separada por comas de n o a-b; 0 permite null (en cadenas, \"\" pasa con aviso); * sin limite. Sufijos: @dt fecha-hora AAAA-MM-DD HH:MM, @d fecha AAAA-MM-DD, @seq consecutivo 1,2,3..., @pos mayor que cero, @pos;campo=valor igual pero admite 0 si ese otro campo del mismo registro tiene ese valor. obligatorio_si: [campo, otro campo, valor] = campo no puede venir vacio cuando el otro tiene ese valor. null_si_no: igual, pero campo debe ser null cuando el otro NO tiene ese valor. fuente_campos: pagina impresa del Documento Tecnico 1 de donde sale cada regla.",
   "fuente_campos": {
     "raiz.numDocumentoIdObligado": "seccion 4.1, campo T01, pag. 18",
     "raiz.numFactura": "seccion 4.1, campo T02, pag. 19",
@@ -271,7 +271,7 @@
       "formaFarmaceutica": "C:0,6,8",
       "unidadMinDispensa": "N:1-3",
       "cantidadMedicamento": "N:1-10@pos;tipoMedicamento=03",
-      "diasTratamiento": "N:1-3@posint",
+      "diasTratamiento": "N:1-3@pos",
       "tipoDocumentoIdentificacion": "C:0,2",
       "numDocumentoIdentificacion": "C:0,4-20",
       "vrUnitMedicamento": "N:1-15",
