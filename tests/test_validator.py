@@ -280,6 +280,15 @@ class Validator(unittest.TestCase):
         for text in ("5000.50", "5000.0000000000000001", "1e-400", "50005e-1"):
             self.assertIn("consultas[0].vrServicio: debe ser un numero entero", self.with_number("consultas", "vrServicio", text))
 
+    def test_concentration_has_up_to_10_whole_digits_and_14_decimals(self):  # field M10: 0-24 (10,14)
+        for text in ("0", "0.5", "10", "1234567890", "0.12345678901234", "1234567890.12345678901234", "5e-14", "1.5e3"):
+            self.assertIn("OK", self.with_number("medicamentos", "concentracionMedicamento", text), text)
+        self.assertIn("OK", self.with_number("medicamentos", "concentracionMedicamento", "null"))
+        for text, whole, places in (("12345678901", 11, 0), ("12345678901234", 14, 0), ("12345678901.5", 11, 1), ("0.123456789012345", 1, 15),
+                                    ("1234567890.123456789012345", 10, 15), ("5e-15", 1, 15), ("1e10", 11, 0)):
+            self.assertIn(f"medicamentos[0].concentracionMedicamento: {whole} cifras enteras y {places} decimales",
+                          self.with_number("medicamentos", "concentracionMedicamento", text))
+
     def test_whole_numbers_are_accepted_however_they_are_written(self):
         for text in ("0", "0.0", "0e400", "5000", "5000.0", "5000.00", "5e3", "5E+3", "1.5e3", "50000e-1", "9999999999", "9999999999.0"):
             self.assertIn("OK", self.with_number("consultas", "vrServicio", text), text)

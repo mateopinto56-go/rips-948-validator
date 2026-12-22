@@ -20,20 +20,22 @@ def has_invisible(v):
     return any(unicodedata.category(c) in ("Cc", "Cf") or c in INVISIBLE or "\ufe00" <= c <= "\ufe0f" for c in v)
 
 def parse_spec(spec):
-    """'C:0,19-25@dt' -> (type, [(lo, hi)] or None, flag)"""
+    """'C:0,19-25@dt' -> (type, [(lo, hi)] or None, None, flag); 'N:0-24(10,14)' -> ('N', [(0, 24)], (10, 14), '')"""
     spec, _, flag = spec.partition("@")
     typ, size = spec.split(":")
+    size, _, parts = size.partition("(")
+    decimals = tuple(map(int, parts.rstrip(")").split(","))) if parts else None
     if size == "*":
-        return typ, None, flag
+        return typ, None, decimals, flag
     ranges = []
     for part in size.split(","):
         lo, _, hi = part.partition("-")
         ranges.append((int(lo), int(hi or lo)))
-    return typ, ranges, flag
+    return typ, ranges, decimals, flag
 
 def check_value(v, spec):
     """Return an error message for value v against spec, or None."""
-    typ, ranges, flag = parse_spec(spec)
+    typ, ranges, decimals, flag = parse_spec(spec)
     nullable = ranges is None or any(lo == 0 for lo, _ in ranges)
     if v is None:
         return None if nullable else "no puede ser null"
@@ -52,9 +54,13 @@ def check_value(v, spec):
             return "no puede ser negativo"
         if flag == "pos" and v == 0:
             return "debe ser mayor que cero"
-        if v != int(v):
+        if not decimals and v != int(v):
             return "debe ser un numero entero, sin fracciones"
         size = len(str(int(v)))
+        if decimals:
+            places = max(0, -v.as_tuple().exponent) if isinstance(v, Decimal) else 0  # as written: 0.50 has 2
+            if size > decimals[0] or places > decimals[1]:
+                return f"{size} cifras enteras y {places} decimales, se admiten hasta {decimals[0]} y {decimals[1]}"
     if ranges is not None and not (v == "" and nullable) and not any(lo <= size <= hi for lo, hi in ranges):
         return f"tamano {size} fuera de lo permitido ({spec.split(':')[1].split('@')[0]})"
     if v == "":
