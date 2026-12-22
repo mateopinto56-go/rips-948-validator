@@ -34,7 +34,7 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 - Al menos un usuario, y al menos un registro de servicios por usuario (RVG03 y RVG07).
 - Tipo: cadena entre comillas (`C`) o número sin comillas (`N`). Ningún número puede ser negativo, y `cantidadMedicamento`, `cantidadOS` y `diasTratamiento` deben ser mayores que cero. `diasTratamiento` va en días completos: la norma pide aproximar hacia arriba, no usar fracciones (campo M15). La excepción es `cantidadMedicamento` en una preparación magistral (`tipoMedicamento` `03`), donde la norma pide 0 en todos los principios activos menos el primero.
 - Ninguna cadena puede empezar ni terminar con espacios, ni estar hecha solo de espacios.
-- Los campos de tipo cadena que no admiten `null` (y los que pasan a ser obligatorios por el país de residencia o el tipo de usuario) no pueden llevar caracteres invisibles, como el espacio de ancho cero (U+200B).
+- Los campos de tipo cadena que no admiten `null` (y los que pasan a ser obligatorios por el país de residencia o el tipo de usuario) no pueden llevar caracteres invisibles, como el espacio de ancho cero (U+200B) (comprobación propia, no regla de la norma).
 - Tamaño según la columna «Tamaño» del Documento Técnico 1 (por ejemplo `codConsulta` = 6, `codPrestador` = 12). En `cantidadOS` y `numConsultasCPrenatal` la tabla da un solo número (5 y 2) y aquí se toma como máximo, porque la propia norma usa valores más cortos.
 - Fecha `AAAA-MM-DD` (`fechaNacimiento` del usuario) y fecha-hora `AAAA-MM-DD HH:MM`, y que sean fechas reales.
 - `consecutivo`: inicia en 1 y sube de uno en uno, sin repetidos, en `usuarios` y en cada arreglo de servicios.
