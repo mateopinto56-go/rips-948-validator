@@ -333,6 +333,10 @@ class Validator(unittest.TestCase):
         for text in ("version 004", "15 December 2026", "versión 004", "15 de diciembre de 2026"):
             self.assertIn(text, out)
 
+    def test_help_does_not_crash_on_an_ascii_console(self):  # the text has accents
+        r = run("--help", env={**os.environ, "PYTHONIOENCODING": "ascii"})
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
     def test_empty_string_is_a_warning_not_an_error(self):
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
         self.assertNotIn("aviso", self.errors(d))
