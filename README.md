@@ -23,7 +23,7 @@ $.usuarios[0].servicios.consultas[0].codConsulta: tamano 4 fuera de lo permitido
 
 - Código de salida `0` si no hay errores (puede haber avisos), `1` si los hay, `2` si el archivo no se puede leer.
 - `--json` entrega el resultado en JSON para usarlo desde otro programa: `valid`, `errors` y `warnings`.
-- Los archivos de `examples/` son **sintéticos**: inventados, sin datos de personas reales. «Válido» quiere decir que pasa las comprobaciones de este programa, no que el validador oficial lo aprobaría.
+- Los archivos de `examples/` son **sintéticos**: inventados; no salen de ninguna persona ni empresa. «Válido» quiere decir que pasa las comprobaciones de este programa, no que el validador oficial lo aprobaría.
 
 ## Qué revisa
 

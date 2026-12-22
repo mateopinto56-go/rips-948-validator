@@ -12,7 +12,7 @@ cd rips-948-validator
 python3 bin/rips-948-validator examples/invalido.sintetico.json
 ```
 
-Exit code 0 = no errors (there may be warnings), 1 = errors, 2 = unreadable input. `--json` prints machine-readable output: `valid`, `errors` and `warnings`. Files in `examples/` are synthetic. "Valid" means a file passes this program's checks, not that the official validator would approve it.
+Exit code 0 = no errors (there may be warnings), 1 = errors, 2 = unreadable input. `--json` prints machine-readable output: `valid`, `errors` and `warnings`. Files in `examples/` are synthetic: made up, not taken from any person or company. "Valid" means a file passes this program's checks, not that the official validator would approve it.
 
 ## What it checks
 

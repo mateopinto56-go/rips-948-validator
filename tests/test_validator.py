@@ -1,4 +1,4 @@
-import json, subprocess, tempfile, unittest
+import json, re, subprocess, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -110,7 +110,7 @@ class Validator(unittest.TestCase):
                      "causaMotivoAtencion": "38", "codDiagnosticoPrincipal": "K359",
                      "condicionDestinoUsuarioEgreso": "01", "fechaEgreso": "2026-06-10 18:00", "consecutivo": 1}
         nacido = {"codPrestador": "110000000001", "tipoDocumentoIdentificacion": "CN",
-                  "numDocumentoIdentificacion": "3000000003", "fechaNacimiento": "2026-06-10 09:30",
+                  "numDocumentoIdentificacion": "9999999995", "fechaNacimiento": "2026-06-10 09:30",
                   "edadGestacional": 39, "numConsultasCPrenatal": 6, "codSexoBiologico": "02", "peso": 3100,
                   "condicionDestinoUsuarioEgreso": "01", "fechaEgreso": "2026-06-11 09:30", "consecutivo": 1}
         cases = {
@@ -290,6 +290,17 @@ class Validator(unittest.TestCase):
         users = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))["usuarios"]
         ids = {(u["tipoDocumentoIdentificacion"], u["numDocumentoIdentificacion"]) for u in users}
         self.assertEqual(len(ids), len(users))  # RVG12
+
+    def test_identity_numbers_are_plain_filler(self):
+        # A made-up number can still belong to somebody. 222222222 is the one DIAN uses for buyers that cannot be identified
+        # (Resolución 1255 de 2022, art. 19, par. 1), and a document made of nines is filler at first sight. "12" is the short NIT of the invalid example.
+        found = 0
+        for f in [*EX.glob("*.json"), Path(__file__)]:
+            for key, number in re.findall(r'"(numDocumentoIdObligado|numDocumentoIdentificacion)": "([^"]*)"', f.read_text(encoding="utf-8")):
+                found += 1
+                filler = r"222222222|12" if key == "numDocumentoIdObligado" else r"9{9}\d"
+                self.assertRegex(number, "^(%s)$" % filler, f"{f.name}: use filler for {key}")
+        self.assertGreater(found, 8)
 
 if __name__ == "__main__":
     unittest.main()
