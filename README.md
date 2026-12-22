@@ -2,7 +2,7 @@
 
 Validador de línea de comandos (Python 3.12, solo biblioteca estándar) para el **RIPS en JSON de una factura** según la Resolución 948 de 2026 del Ministerio de Salud y Protección Social de Colombia. Revisa la estructura antes de enviarla al validador oficial y te dice qué campo falla y dónde.
 
-Las reglas son las de la primera versión del Documento Técnico 1 (29 de abril de 2026), la que viene con la resolución. El Ministerio ya publica la [versión 004](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) y este programa todavía no la sigue: puede marcar como error datos que la 004 admite (ver [Límites](#límites)).
+Las reglas son las de la **versión 004 del Documento Técnico 1**, que el Ministerio publicó en su [micrositio](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) el 15 de diciembre de 2026. **Esto cambia lo que hace por defecto:** antes usaba las de la primera versión (29 de abril de 2026), la que viene con la resolución; ahora hay que pedirlas con `--rules res-948-2026`. La última línea de la salida dice siempre con qué reglas se validó.
 
 English version: [README.en.md](README.en.md)
 
@@ -20,11 +20,11 @@ Salida (resumen):
 $.usuarios[0].fechaNacimiento: formato invalido, se espera AAAA-MM-DD
 $.usuarios[0].servicios.consultas[0].codPrestador: campo obligatorio ausente
 $.usuarios[0].servicios.consultas[0].codConsulta: tamano 4 fuera de lo permitido (6)
-7 error(es) [res-948-2026]
+7 error(es) [res-948-2026-v004]
 ```
 
 - Código de salida `0` si no hay errores (puede haber avisos), `1` si los hay, `2` si el archivo no se puede leer.
-- `--json` entrega el resultado en JSON para usarlo desde otro programa: `valid`, `errors` y `warnings`.
+- `--json` entrega el resultado en JSON para usarlo desde otro programa: `rules` (con qué reglas se validó), `valid`, `errors` y `warnings`.
 - Los archivos de `examples/` son **sintéticos**: inventados; no salen de ninguna persona ni empresa. «Válido» quiere decir que pasa las comprobaciones de este programa, no que el validador oficial lo aprobaría.
 
 ## Qué revisa
@@ -32,7 +32,9 @@ $.usuarios[0].servicios.consultas[0].codConsulta: tamano 4 fuera de lo permitido
 Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`), cada elemento de `usuarios[]` y cada servicio de `servicios` (`consultas`, `procedimientos`, `urgencias`, `hospitalizacion`, `recienNacidos`, `medicamentos`, `otrosServicios`):
 
 - Campos presentes, incluidos los diagnósticos de egreso y de causa de muerte (los que admiten vacío pueden venir como `null`, que es lo que pide la norma; una cadena vacía `""` en los de tipo cadena da un aviso, no un error). Lo que falta por cubrir está en «Límites».
-- `codMunicipioResidencia` y `codZonaTerritorialResidencia` con valor si el país de residencia es Colombia (`170`), y `registroSIRAS` con valor si `tipoUsuario` es `10` y `null` en los demás casos.
+- `codMunicipioResidencia` y `codZonaTerritorialResidencia` con valor si el país de residencia es Colombia (`170`). `registroSIRAS` debe ser `null` si `tipoUsuario` no es `10` ni `14`; si lo es y falta, sale un aviso, porque la 004 lo trata como notificación y no como rechazo (RVC095).
+- Aviso si el tipo de documento es `SI` y el número no tiene 10 dígitos (campo U02), y si un procedimiento trae `idMIPRES` y su `numAutorizacion` no tiene los 20 caracteres de la prescripción (campo P04).
+- `peso` del recién nacido entre 400 y 6000 gramos (RVC058).
 - Al menos un usuario, y al menos un registro de servicios por usuario (RVG03 y RVG07).
 - Tipo: cadena entre comillas (`C`) o número sin comillas (`N`). Ningún número puede ser negativo, y `cantidadMedicamento`, `cantidadOS` y `diasTratamiento` deben ser mayores que cero. La excepción es `cantidadMedicamento` en una preparación magistral (`tipoMedicamento` `03`), donde la norma pide 0 en todos los principios activos menos el primero. `diasTratamiento` va en días completos: la norma pide aproximar hacia arriba, no usar fracciones (campo M15).
 - Ninguna cadena puede empezar ni terminar con espacios, ni estar hecha solo de espacios.
@@ -44,13 +46,32 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 
 ## Reglas por versión
 
-Las reglas viven en un solo archivo por versión del anexo: [`rules/res-948-2026.json`](rules/res-948-2026.json). Si el Ministerio publica una nueva versión del documento técnico, se agrega otro archivo en `rules/` y se elige con `--rules NOMBRE`. Cada archivo cita su fuente.
+Las reglas viven en un solo archivo por versión del anexo y se eligen con `--rules NOMBRE`. Cada archivo cita la página de donde sale cada regla.
+
+| Archivo | Versión del Documento Técnico 1 |
+|---|---|
+| [`rules/res-948-2026-v004.json`](rules/res-948-2026-v004.json) (por defecto) | 004, 15 de diciembre de 2026 |
+| [`rules/res-948-2026.json`](rules/res-948-2026.json) | la primera, 29 de abril de 2026 |
+
+Lo que cambia en este programa entre una y otra:
+
+| Campo | Primera versión | Versión 004 |
+|---|---|---|
+| `vrServicio` de consultas (C17) | hasta 10 cifras, admite `null` | de 1 a 15 cifras, sin `null` |
+| `idMIPRES` (P03, M03, S03) | `null` o de 19 a 25 caracteres | `null` o de 1 a 19 |
+| `numAutorizacion` de procedimientos (P04) | hasta 30 caracteres | igual, y 20 si hay `idMIPRES` (aviso) |
+| `registroSIRAS` (U12) | solo para `tipoUsuario` `10` | para `10` y `14` |
+| Falta `registroSIRAS` (RVC095) | error | aviso |
+| Número de documento de tipo `SI` (U02) | sin regla propia | 10 dígitos (aviso) |
+| `peso` del recién nacido (N08, RVC058) | de 500 a 5000 g, este programa no lo comprueba | de 400 a 6000 g |
 
 ## Fuente de la norma
 
 - Resolución 948 de 2026 (Minsalud, 14 de mayo de 2026): reglamenta el RIPS como soporte de la factura electrónica de venta en salud y deroga las Resoluciones 2275 de 2023, 558 y 1884 de 2024. Texto oficial: <https://www.minsalud.gov.co/Normatividad_Nuevo/Resolucion%20No%2000948%20de%202026.pdf>
-- Las reglas de este repositorio siguen el **Documento Técnico 1** incluido en ese PDF («Especificaciones técnicas de los campos de datos y las reglas de validación del RIPS como soporte de la FEV en salud», versión Lanzamiento, 29 de abril de 2026), sección 4 «Detalle de los datos de RIPS». El artículo 10 de la resolución indica que las actualizaciones se publican en <https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx>.
-- **Qué se ha contrastado:** la revisión independiente de estas reglas solo pudo usar una copia de la versión 002 del Documento Técnico 1 publicada en Scribd, no el PDF oficial del Ministerio. En esa copia, `vrServicio` de consultas admite de 1 a 15 cifras; aquí, hasta 10. Las páginas anotadas en el archivo de reglas no se han confirmado en esa revisión. Antes de confiar en un resultado, compáralo con la versión vigente del documento.
+- Las reglas por defecto siguen el **Documento Técnico 1, versión 004** («Especificaciones técnicas de los campos de datos y las reglas de validación del RIPS como soporte de la FEV en salud»), secciones 4 y 6: <https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/campos-datos-validacion-rips-fev-doc-tec1-v04-nov2026.pdf>. La portada del PDF dice noviembre de 2026 y el [micrositio](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) lo da como publicado el 15 de diciembre de 2026.
+- **Desde cuándo se aplica:** el PDF no trae fecha de entrada en aplicación, aunque el artículo 10 de la resolución la pide. El micrositio anuncia para el 9 de diciembre de 2026 una versión del validador oficial que ya usa varios de estos cambios (SIRAS para `10` y `14`, documento `SI`). Por eso la 004 es la opción por defecto.
+- La primera versión viene en el PDF de la resolución (versión Lanzamiento, 29 de abril de 2026).
+- **Qué se ha contrastado:** las tablas de campos (sección 4) y de reglas (sección 6) de los dos PDF del Ministerio, campo a campo. No se ha comparado con el validador oficial en marcha.
 - Resumen de la resolución (tercero): <https://www.cerlatam.com/normatividad/minsalud-resolucion-948-de-202614-may-2026/>
 - Norma anterior, solo como referencia histórica: Resolución 2275 de 2023, Anexo Técnico 1.
 
@@ -58,12 +79,12 @@ Las reglas viven en un solo archivo por versión del anexo: [`rules/res-948-2026
 
 - Valida estructura, no es el validador oficial. Solo el Mecanismo Único de Validación del Ministerio genera el CUV.
 - No revisa el contenido contra las tablas de referencia de SISPRO (tipos de documento, CIE-10/CIE-11, CUPS, códigos de habilitación) ni contra la factura electrónica XML.
-- De las reglas `RVG`/`RVC` solo cubre `RVG03`, `RVG07` y, en parte, el tipo y el tamaño del dato (`RVG04`, `RVG05`). No aplica las demás ni suma valores.
+- De las reglas `RVG`/`RVC` solo cubre `RVG03`, `RVG07`, `RVC058`, `RVC095` (sin cruzarla con la cobertura) y, en parte, el tipo y el tamaño del dato (`RVG04`, `RVG05`). No aplica las demás ni suma valores.
 - No comprueba que el primer principio activo de una preparación magistral traiga su cantidad.
 - No comprueba que la causa de muerte venga informada cuando el paciente falleció.
 - Los campos CIE-11, `codigoVIDA`, `vrDispensacion` y `numDocumentoIdentificacion` del recién nacido no se validan todavía. Los campos que no están en las reglas se ignoran.
 - Los tamaños numéricos cuentan los dígitos de la parte entera.
-- Las versiones posteriores del Documento Técnico 1 no están incorporadas. Frente a la 004 (publicada el 15 de diciembre de 2026), este programa da error al menos en tres casos que esa versión admite: `registroSIRAS` informado cuando `tipoUsuario` es `14` (la 004 lo pide), `idMIPRES` de menos de 19 caracteres y `vrServicio` de consultas de más de 10 cifras.
+- En `otrosServicios`, la 004 pide 20 caracteres en `numAutorizacion` cuando paga el presupuesto máximo (S02). El RIPS no dice quién paga, así que no se comprueba.
 - En los campos que admiten `null`, incluido `numFactura`, los caracteres invisibles no se informan.
 
 ## Pruebas

@@ -3,14 +3,17 @@
 
   rips-948-validator FILE [--json] [--rules NAME]
 
-Rules live in rules/<NAME>.json (default: res-948-2026). Exit codes: 0 no errors (there may be warnings), 1 errors found, 2 usage or unreadable input.
+Follows version 004 of Documento Técnico 1 (Resolución 948 de 2026), published on 15 December 2026.
+Sigue la versión 004 del Documento Técnico 1 (Resolución 948 de 2026), publicada el 15 de diciembre de 2026.
+
+Rules live in rules/<NAME>.json (default: res-948-2026-v004; res-948-2026 is the first version, 29 April 2026). Exit codes: 0 no errors (there may be warnings), 1 errors found, 2 usage or unreadable input.
 """
 import argparse, json, math, re, sys, unicodedata
 from datetime import datetime
 from pathlib import Path
 
 RULES_DIR = Path(__file__).resolve().parent.parent / "rules"
-DEFAULT_RULES = "res-948-2026"
+DEFAULT_RULES = "res-948-2026-v004"
 SECTIONS = ("consultas", "procedimientos", "urgencias", "hospitalizacion", "recienNacidos", "medicamentos", "otrosServicios")
 INVISIBLE = "\u034f\u115f\u1160\u17b4\u17b5\u2800\u3164\uffa0"  # blank, but Unicode files them as letters, marks or symbols
 
@@ -53,6 +56,10 @@ def check_value(v, spec):
             return "debe ser mayor que cero"
         if flag == "posint" and v != int(v):
             return "debe ser un numero entero, sin fracciones"
+        if flag[:1].isdigit():
+            lo, hi = map(int, flag.split("-"))
+            if not lo <= v <= hi:
+                return f"debe estar entre {lo} y {hi}"
         size = len(str(int(abs(v))))
     if ranges is not None and not (v == "" and nullable) and not any(lo <= size <= hi for lo, hi in ranges):
         return f"tamano {size} fuera de lo permitido ({spec.split(':')[1].split('@')[0]})"
@@ -96,12 +103,18 @@ def check_object(obj, fields, path, errors, warnings):
         elif obj[name] == "":
             warnings.append((f"{path}.{name}", 'cadena vacia "", la norma pide null cuando no hay dato'))
 
-def check_array(items, fields, path, errors, warnings):
+def check_array(items, fields, path, errors, warnings, notices=()):
     if not isinstance(items, list):
         errors.append((path, "debe ser un arreglo"))
         return
     for i, item in enumerate(items):
         check_object(item, fields, f"{path}[{i}]", errors, warnings)
+        for name, other, values, pattern, reason in notices if isinstance(item, dict) else ():
+            v, o = item.get(name), item.get(other)
+            applies = o not in (None, "") if values is None else o in values
+            if name in item and applies and (v in (None, "") or isinstance(v, str) and (has_invisible(v) or not re.fullmatch(pattern, v))):
+                warnings[:] = [w for w in warnings if w[0] != f"{path}[{i}].{name}"]  # not "use null" as well
+                warnings.append((f"{path}[{i}].{name}", reason))
     for name, spec in fields.items():
         if spec.endswith("@seq"):
             got = [it.get(name) for it in items if isinstance(it, dict)]
@@ -111,6 +124,7 @@ def check_array(items, fields, path, errors, warnings):
 def validate(doc, rules):
     """Return (errors, warnings), each a list of (path, message)."""
     errors, warnings = [], []
+    notices = rules.get("avisos", {})
     if not isinstance(doc, dict):
         return [("$", "la raiz debe ser un objeto")], []
     check_object(doc, rules["raiz"], "$", errors, warnings)
@@ -121,7 +135,7 @@ def validate(doc, rules):
     else:
         if not doc["usuarios"]:
             errors.append(("$.usuarios", "no hay usuarios: el RIPS debe contener servicios prestados (RVG03)"))
-        check_array(doc["usuarios"], rules["usuarios"], "$.usuarios", errors, warnings)
+        check_array(doc["usuarios"], rules["usuarios"], "$.usuarios", errors, warnings, notices.get("usuarios", ()))
         for i, u in enumerate(doc["usuarios"]):
             base = f"$.usuarios[{i}]"
             for name, other, value in rules.get("obligatorio_si", []) if isinstance(u, dict) else []:
@@ -130,8 +144,9 @@ def validate(doc, rules):
                 elif u.get(other) == value and isinstance(u.get(name), str) and has_invisible(u[name]):
                     errors.append((f"{base}.{name}", "no debe llevar caracteres invisibles"))
             for name, other, value in rules.get("null_si_no", []) if isinstance(u, dict) else []:
-                if other in u and u[other] != value and u.get(name) not in (None, ""):
-                    errors.append((f"{base}.{name}", f"debe ser null cuando {other} no es {value}"))
+                values = value if isinstance(value, list) else [value]
+                if other in u and u[other] not in values and u.get(name) not in (None, ""):
+                    errors.append((f"{base}.{name}", f"debe ser null cuando {other} no es {' ni '.join(values)}"))
             svc = u.get("servicios") if isinstance(u, dict) else None
             if not isinstance(svc, dict):
                 errors.append((f"{base}.servicios", "campo obligatorio ausente o no es objeto"))
@@ -143,12 +158,13 @@ def validate(doc, rules):
                     errors.append((f"{base}.servicios.{s}", "seccion desconocida, su contenido no se valida"))
             for s in SECTIONS:
                 if s in svc:
-                    check_array(svc[s], rules["servicios"][s], f"{base}.servicios.{s}", errors, warnings)
+                    check_array(svc[s], rules["servicios"][s], f"{base}.servicios.{s}", errors, warnings, notices.get(s, ()))
     failed = {p for p, _ in errors}  # an empty field that needs a value is an error: do not also suggest null
     return errors, [w for w in warnings if w[0] not in failed]
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(prog="rips-948-validator", description=__doc__.splitlines()[0])
+    ap = argparse.ArgumentParser(prog="rips-948-validator", formatter_class=argparse.RawDescriptionHelpFormatter,
+                                 description="\n".join(__doc__.splitlines()[i] for i in (0, 4, 5)))
     ap.add_argument("file")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--rules", default=DEFAULT_RULES, help="rules file name in rules/ (default %(default)s)")

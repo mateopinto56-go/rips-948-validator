@@ -4,6 +4,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 BIN = ROOT / "bin" / "rips-948-validator"
 EX = ROOT / "examples"
+FIRST = ("--rules", "res-948-2026")  # Documento Técnico 1, first version (29 April 2026); the default is version 004
 
 def run(*a):
     return subprocess.run(["python3", str(BIN), *map(str, a)], capture_output=True, text=True)
@@ -32,7 +33,7 @@ class Validator(unittest.TestCase):
         r = run(EX / "invalido.sintetico.json", "--json")
         out = json.loads(r.stdout)
         self.assertFalse(out["valid"])
-        self.assertEqual(out["rules"], "res-948-2026")
+        self.assertEqual(out["rules"], "res-948-2026-v004")
         self.assertEqual(len(out["errors"]), 7)
 
     def test_null_only_where_allowed(self):
@@ -86,15 +87,15 @@ class Validator(unittest.TestCase):
         self.assertEqual(r.returncode, 2, r.stdout)
         self.assertIn("clave repetida en el JSON: 'consultas'", r.stderr)
 
-    def check(self, servicios, **usuario):
+    def check(self, servicios, *a, **usuario):
         """Errors for the valid example reduced to one user with these services. All data is invented."""
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
         u = {**d["usuarios"][0], "codZonaTerritorialResidencia": "01", "registroSIRAS": None, **usuario}
         d["usuarios"] = [{**u, "servicios": servicios}]
-        return self.errors(d)
+        return self.errors(d, *a)
 
-    def errors(self, d):
-        r = run_text(json.dumps(d))
+    def errors(self, d, *a):
+        r = run_text(json.dumps(d), *a)
         self.assertIn(r.returncode, (0, 1), r.stderr)
         return r.stdout
 
@@ -137,7 +138,7 @@ class Validator(unittest.TestCase):
             self.assertIn("codZonaTerritorialResidencia: obligatorio cuando codPaisResidencia es 170",
                           self.check(ok, codZonaTerritorialResidencia=empty))
             self.assertIn("registroSIRAS: obligatorio cuando tipoUsuario es 10",
-                          self.check(ok, tipoUsuario="10", registroSIRAS=empty))
+                          self.check(ok, *FIRST, tipoUsuario="10", registroSIRAS=empty))
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
         for name in ("codZonaTerritorialResidencia", "registroSIRAS"):
             d["usuarios"][0].pop(name, None)
@@ -195,11 +196,11 @@ class Validator(unittest.TestCase):
         self.assertIn("numConsultasCPrenatal: tamano 3",
                       self.check({"recienNacidos": [{"numConsultasCPrenatal": 100}]}))
 
-    def test_siras_must_be_null_unless_user_type_is_10(self):
+    def test_siras_must_be_null_unless_user_type_is_10(self):  # first version
         ok = {"consultas": [self.consulta()]}
         for tipo in ("01", "14"):
             self.assertIn("$.usuarios[0].registroSIRAS: debe ser null cuando tipoUsuario no es 10",
-                          self.check(ok, tipoUsuario=tipo, registroSIRAS="SINTETICO1"))
+                          self.check(ok, *FIRST, tipoUsuario=tipo, registroSIRAS="SINTETICO1"))
         out = self.check(ok, registroSIRAS="")
         self.assertIn("registroSIRAS: aviso", out)
         self.assertIn("OK", out)
@@ -212,12 +213,85 @@ class Validator(unittest.TestCase):
             self.assertIn("OK", self.check({"consultas": [self.consulta(codServicio=value)]}))
 
     def test_every_field_cites_the_norm(self):
-        rules = json.loads((ROOT / "rules" / "res-948-2026.json").read_text(encoding="utf-8"))
-        cited = rules.get("fuente_campos", {})
-        sections = {"raiz": rules["raiz"], "usuarios": rules["usuarios"], **rules["servicios"]}
-        self.assertEqual(set(cited), {f"{s}.{name}" for s, fields in sections.items() for name in fields})
-        for path, source in cited.items():
-            self.assertRegex(source, r"^seccion 4\.\d(\.\d)?, campo [A-Z]\d\d, pag\. \d+", path)
+        for file in (ROOT / "rules").glob("*.json"):
+            rules = json.loads(file.read_text(encoding="utf-8"))
+            self.assertEqual(rules["version"], file.stem)
+            cited = rules.get("fuente_campos", {})
+            sections = {"raiz": rules["raiz"], "usuarios": rules["usuarios"], **rules["servicios"]}
+            self.assertEqual(set(cited), {f"{s}.{name}" for s, fields in sections.items() for name in fields})
+            for path, source in cited.items():
+                self.assertRegex(source, r"^seccion 4\.\d(\.\d)?, campo [A-Z]\d\d, pag\. \d+", path)
+
+    # Documento Técnico 1, version 004 against the first one: one test per difference in what this program checks.
+
+    def test_v004_consultation_value_has_1_to_15_digits(self):  # field C17
+        big = {"consultas": [self.consulta(vrServicio=123456789012345)]}
+        self.assertIn("OK", self.check(big))
+        self.assertIn("vrServicio: tamano 15", self.check(big, *FIRST))
+        self.assertIn("vrServicio: tamano 16", self.check({"consultas": [self.consulta(vrServicio=1234567890123456)]}))
+
+    def test_v004_consultation_value_cannot_be_null(self):  # field C17: the minimum went from 0 to 1
+        none = {"consultas": [self.consulta(vrServicio=None)]}
+        self.assertIn("vrServicio: no puede ser null", self.check(none))
+        self.assertNotIn("vrServicio", self.check(none, *FIRST))
+
+    def test_v004_mipres_delivery_id_has_1_to_19_characters(self):  # fields P03, M03 and S03
+        for section in ("procedimientos", "medicamentos", "otrosServicios"):
+            for size in (1, 7, 19):
+                self.assertNotIn("idMIPRES", self.check({section: [{"idMIPRES": "9" * size}]}), section)
+            for size in (20, 25):
+                self.assertIn(f"{section}[0].idMIPRES: tamano {size}", self.check({section: [{"idMIPRES": "9" * size}]}))
+            self.assertIn(f"{section}[0].idMIPRES: tamano 7", self.check({section: [{"idMIPRES": "9" * 7}]}, *FIRST))
+            self.assertNotIn("idMIPRES", self.check({section: [{"idMIPRES": None}]}), section)
+
+    def test_v004_authorization_is_the_mipres_prescription(self):  # field P04
+        def out(size, mipres, *a):
+            return self.check({"procedimientos": [{"idMIPRES": mipres, "numAutorizacion": "9" * size if size else None}]}, *a)
+        for size in (0, 9, 30):
+            self.assertIn("procedimientos[0].numAutorizacion: aviso: con idMIPRES informado", out(size, "9999999"))
+            self.assertNotIn("numAutorizacion", out(size, None))
+        self.assertNotIn("numAutorizacion", out(20, "9999999"))
+        self.assertNotIn("numAutorizacion", out(9, "9" * 19, *FIRST))
+
+    def test_v004_siras_is_for_user_types_10_and_14(self):  # field U12
+        ok = {"consultas": [self.consulta()]}
+        for tipo in ("10", "14"):
+            out = self.check(ok, tipoUsuario=tipo, registroSIRAS="SINTETICO1")
+            self.assertIn("OK", out)
+            self.assertNotIn("aviso", out)
+        self.assertIn("registroSIRAS: debe ser null cuando tipoUsuario no es 10 ni 14",
+                      self.check(ok, tipoUsuario="01", registroSIRAS="SINTETICO1"))
+
+    def test_v004_missing_siras_is_a_warning(self):  # rule RVC095: rejection in the first version, notification in 004
+        ok = {"consultas": [self.consulta()]}
+        for tipo in ("10", "14"):
+            for empty in (None, ""):
+                out = self.check(ok, tipoUsuario=tipo, registroSIRAS=empty)
+                self.assertIn("OK", out)
+                self.assertEqual(out.count("registroSIRAS: aviso: falta el registro SIRAS"), 1)
+                self.assertNotIn("la norma pide null", out)
+        self.assertNotIn("aviso", self.check(ok, tipoUsuario="01", registroSIRAS=None))
+
+    def test_v004_document_type_si_has_10_digits(self):  # field U02
+        ok = {"consultas": [self.consulta()]}
+        for number in ("9" * 9, "9" * 11, "99999-9999"):
+            out = self.check(ok, tipoDocumentoIdentificacion="SI", numDocumentoIdentificacion=number)
+            self.assertIn("usuarios[0].numDocumentoIdentificacion: aviso: con el tipo de documento SI", out)
+            self.assertIn("OK", out)
+        self.assertNotIn("aviso", self.check(ok, tipoDocumentoIdentificacion="SI", numDocumentoIdentificacion="9999999991"))
+        self.assertNotIn("aviso", self.check(ok, tipoDocumentoIdentificacion="PA", numDocumentoIdentificacion="9" * 9))
+        self.assertNotIn("aviso", self.check(ok, *FIRST, tipoDocumentoIdentificacion="SI", numDocumentoIdentificacion="9" * 9))
+
+    def test_v004_newborn_weight_is_400_to_6000_grams(self):  # field N08, rule RVC058
+        for value in (400, 499, 5001, 6000):
+            self.assertNotIn("peso", self.check({"recienNacidos": [{"peso": value}]}))
+        for value in (399, 6001):
+            self.assertIn("recienNacidos[0].peso: debe estar entre 400 y 6000", self.check({"recienNacidos": [{"peso": value}]}))
+
+    def test_help_says_which_version_of_the_annex(self):
+        out = run("--help").stdout
+        for text in ("version 004", "15 December 2026", "versión 004", "15 de diciembre de 2026"):
+            self.assertIn(text, out)
 
     def test_empty_string_is_a_warning_not_an_error(self):
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
@@ -269,7 +343,8 @@ class Validator(unittest.TestCase):
                 self.assertIn(f"codConsulta: {msg}", self.check({"consultas": [self.consulta(codConsulta=char * 6)]}))
                 self.assertIn(f"codConsulta: {msg}", self.check({"consultas": [self.consulta(codConsulta="89020" + char)]}))
                 self.assertIn(f"codMunicipioResidencia: {msg}", self.check(ok, codMunicipioResidencia=char * 5))
-                self.assertIn(f"registroSIRAS: {msg}", self.check(ok, tipoUsuario="10", registroSIRAS=char))
+                self.assertIn(f"registroSIRAS: {msg}", self.check(ok, *FIRST, tipoUsuario="10", registroSIRAS=char))
+                self.assertIn("registroSIRAS: aviso", self.check(ok, tipoUsuario="10", registroSIRAS=char))
 
     def test_invisible_check_leaves_other_text_alone(self):
         self.assertIn("OK", self.check({"consultas": [self.consulta(numDocumentoIdentificacion="\u00d1A\u00d1\u00c9-1 2")]}))
