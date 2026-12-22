@@ -2,6 +2,8 @@
 
 Validador de línea de comandos (Python 3.12, solo biblioteca estándar) para el **RIPS en JSON de una factura** según la Resolución 948 de 2026 del Ministerio de Salud y Protección Social de Colombia. Revisa la estructura antes de enviarla al validador oficial y te dice qué campo falla y dónde.
 
+Las reglas son las de la primera versión del Documento Técnico 1 (29 de abril de 2026), la que viene con la resolución. El Ministerio ya publica la [versión 004](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) y este programa todavía no la sigue: puede marcar como error datos que la 004 admite (ver [Límites](#límites)).
+
 English version: [README.en.md](README.en.md)
 
 ## Pruébalo en un minuto
@@ -61,7 +63,7 @@ Las reglas viven en un solo archivo por versión del anexo: [`rules/res-948-2026
 - No comprueba que la causa de muerte venga informada cuando el paciente falleció.
 - Los campos CIE-11, `codigoVIDA`, `vrDispensacion` y `numDocumentoIdentificacion` del recién nacido no se validan todavía. Los campos que no están en las reglas se ignoran.
 - Los tamaños numéricos cuentan los dígitos de la parte entera.
-- Las versiones posteriores del Documento Técnico 1 no están incorporadas.
+- Las versiones posteriores del Documento Técnico 1 no están incorporadas. Frente a la 004 (noviembre de 2026), este programa da error al menos en tres casos que esa versión admite: `registroSIRAS` informado cuando `tipoUsuario` es `14` (la 004 lo pide), `idMIPRES` de menos de 19 caracteres y `vrServicio` de consultas de más de 10 cifras.
 - En los campos que admiten `null`, incluido `numFactura`, los caracteres invisibles no se informan.
 
 ## Pruebas

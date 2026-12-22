@@ -2,6 +2,8 @@
 
 Command-line validator (Python 3.12, stdlib only) for the per-invoice **Colombian RIPS JSON** under Resolución 948 de 2026 (Ministerio de Salud y Protección Social). It checks structure and tells you which field fails, with its JSON path.
 
+The rules come from the first version of Documento Técnico 1 (29 April 2026), the one attached to the resolution. The Ministry now publishes [version 004](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) and this program does not follow it yet: it can report errors for data that 004 accepts (see [Limits](#limits)).
+
 Spanish (main) README: [README.md](README.md)
 
 ## Try it
@@ -26,4 +28,4 @@ Resolución 948 de 2026 (14 May 2026) repealed Resolución 2275 de 2023, 558 and
 
 ## Limits
 
-Structure only: no SISPRO reference-table lookups, no sums, no CUV. Of the RVG/RVC rules it covers only RVG03, RVG07 and, in part, data type and size (RVG04, RVG05). Not the official validator. It does not check that the first active ingredient of a compounded medicine carries its quantity. It does not check that a cause of death is given when the patient died. Not checked yet: CIE-11 fields, `codigoVIDA`, `vrDispensacion` and the newborn's `numDocumentoIdentificacion`; fields outside the rules are ignored. Later versions of Documento Técnico 1 are not included. In fields that take `null`, including `numFactura`, invisible characters are not reported.
+Structure only: no SISPRO reference-table lookups, no sums, no CUV. Of the RVG/RVC rules it covers only RVG03, RVG07 and, in part, data type and size (RVG04, RVG05). Not the official validator. It does not check that the first active ingredient of a compounded medicine carries its quantity. It does not check that a cause of death is given when the patient died. Not checked yet: CIE-11 fields, `codigoVIDA`, `vrDispensacion` and the newborn's `numDocumentoIdentificacion`; fields outside the rules are ignored. Later versions of Documento Técnico 1 are not included. Compared with 004 (November 2026), this program reports an error in at least three cases which that version accepts: a `registroSIRAS` value when `tipoUsuario` is `14` (004 asks for it), an `idMIPRES` shorter than 19 characters, and a `vrServicio` in `consultas` longer than 10 digits. In fields that take `null`, including `numFactura`, invisible characters are not reported.
