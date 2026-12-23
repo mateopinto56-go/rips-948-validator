@@ -192,7 +192,9 @@ class Validator(unittest.TestCase):
                 "unidadMedida": 1, "formaFarmaceutica": "123456", "unidadMinDispensa": 1, "cantidadMedicamento": 10,
                 "diasTratamiento": 5, "tipoDocumentoIdentificacion": None, "numDocumentoIdentificacion": None,
                 "vrUnitMedicamento": 0, "vrServicio": 0, "conceptoRecaudo": "05", "valorPagoModerador": 0,
-                "numFEVPagoModerador": None, "consecutivo": 1, **changes}
+                "numFEVPagoModerador": None, "consecutivo": 1, "codDiagnosticoPrincipalCIE11": None,
+                "nomCodDiagnosticoPrincipalCIE11": None, "codDiagnosticoRelacionadoCIE11": None,
+                "nomCodDiagnosticoRelacionadoCIE11": None, "vrDispensacion": 0, "codigoVIDA": None, **changes}
 
     def test_zero_quantity_only_in_compounded_medicines(self):
         first = self.medicamento()
@@ -330,7 +332,7 @@ class Validator(unittest.TestCase):
 
     def test_help_says_which_version_of_the_annex(self):
         out = run("--help").stdout
-        for text in ("version 004", "15 December 2026", "versión 004", "15 de diciembre de 2026"):
+        for text in ("version 004", "15 December 2026", "versión 004", "15 de diciembre de 2026", "Exit codes: 0"):
             self.assertIn(text, out)
 
     def test_help_does_not_crash_on_an_ascii_console(self):  # the text has accents
@@ -525,11 +527,44 @@ class Validator(unittest.TestCase):
         for section, field, lo, _ in self.optional_strings():
             self.assertEqual(f"{section}[0].{field}: tamano 3" in out, lo == 4, f"{section}.{field}")
 
-    def test_v004_optional_fields_may_be_absent(self):
-        out = self.check({section: [{}] for section in self.CIE11})
+    MISSING = "(CIE-11, codigoVIDA, vrDispensacion): la norma pide null o 0 cuando no hay dato (pag. 8)"
+    OPTIONAL = ", aunque codDiagnosticoPrincipalCIE11 de medicamentos (M24) es opcional en la transicion (pag. 92)"
+
+    def test_v004_missing_optional_fields_give_one_warning_per_file(self):
+        empty = {section: [{}] for section in self.CIE11}
+        out = self.check(empty)
         self.assertIn("codPrestador: campo obligatorio ausente", out)
-        for word in ("CIE11", "codigoVIDA", "vrDispensacion"):
+        self.assertEqual(out.count(f"$: aviso: faltan 57 campos {self.MISSING}{self.OPTIONAL}; puede ser rechazo"), 1)
+        for word in ("CIE11: ", "codigoVIDA: ", "vrDispensacion: "):
             self.assertNotIn(word, out)
+        self.assertNotIn(self.MISSING, self.check(empty, *FIRST))
+
+    def test_v004_missing_optional_fields_are_not_an_error(self):
+        first, second = self.medicamento(), self.medicamento(consecutivo=2)
+        self.assertNotIn("aviso", self.check({"medicamentos": [first, second]}))
+        del second["codigoVIDA"]
+        out = self.check({"medicamentos": [first, second]})
+        self.assertIn(f"$: aviso: falta 1 campo {self.MISSING}; puede ser rechazo", out)
+        self.assertIn("OK", out)
+        del first["codigoVIDA"], first["vrDispensacion"]
+        self.assertIn("$: aviso: faltan 3 campos", self.check({"medicamentos": [first, second]}))
+        self.assertNotIn(self.MISSING, self.check({"medicamentos": [3, None]}))
+
+    def test_v004_warning_says_that_m24_is_optional_only_when_it_is_missing(self):
+        code = "codDiagnosticoPrincipalCIE11"  # the same name is in other sections, where the PDF does not call it optional
+        medicine, visit = self.medicamento(), self.consulta()
+        del medicine[code], visit[code]
+        out = self.check({"medicamentos": [medicine]})
+        self.assertIn(f"$: aviso: falta 1 campo {self.MISSING}{self.OPTIONAL}; puede ser rechazo", out)
+        self.assertIn("OK", out)
+        self.assertIn(f"$: aviso: falta 1 campo {self.MISSING}; puede ser rechazo", self.check({"consultas": [visit]}))
+
+    def test_valid_example_has_every_field_of_version_004(self):
+        self.assertNotIn("aviso", run(EX / "valido.sintetico.json").stdout)
+        consulta = self.consulta()
+        for section, field, _, _ in self.optional_strings():
+            if section == "consultas":
+                self.assertIn(field, consulta)
 
     def test_v004_dispensing_value_is_a_whole_number(self):  # fields M28 and S18
         for section in ("medicamentos", "otrosServicios"):
@@ -537,14 +572,18 @@ class Validator(unittest.TestCase):
                                    (100.5, "debe ser un numero entero"), (10 ** 15, "tamano 16")):
                 self.assertIn(f"{section}[0].vrDispensacion: {message}", self.check({section: [{"vrDispensacion": value}]}))
             for value in (0, 10 ** 15 - 1, None):
-                self.assertNotIn("vrDispensacion", self.check({section: [{"vrDispensacion": value}]}))
+                self.assertNotIn("vrDispensacion: ", self.check({section: [{"vrDispensacion": value}]}))
 
     def test_v004_medicine_cie11_code_needs_its_name(self):  # field M25, mandatory when M24 has a value
         def out(**changes):
             return self.check({"medicamentos": [self.medicamento(**changes)]})
         code, name = "codDiagnosticoPrincipalCIE11", "nomCodDiagnosticoPrincipalCIE11"
         notice = f"medicamentos[0].{name}: aviso: con {code} informado"
-        for changes in ({code: "XX00"}, {code: "XX00", name: None}, {code: "XX00", name: ""}, {code: "XX00", name: "\u200b"}):
+        nameless = self.medicamento(**{code: "XX00"})
+        del nameless[name]
+        absent = self.check({"medicamentos": [nameless]})
+        self.assertEqual((absent.count(notice), absent.count("aviso")), (1, 1))  # not in the count of missing fields as well
+        for changes in ({code: "XX00", name: None}, {code: "XX00", name: ""}, {code: "XX00", name: "\u200b"}):
             self.assertEqual(out(**changes).count(notice), 1, changes)
             self.assertIn("(campo M25); puede ser rechazo", out(**changes))
             self.assertIn("OK", out(**changes))

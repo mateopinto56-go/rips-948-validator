@@ -23,7 +23,7 @@ $.usuarios[0].servicios.consultas[0].codConsulta: tamano 4 fuera de lo permitido
 7 error(es) [res-948-2026-v004]
 ```
 
-- Código de salida `0` si no hay errores (puede haber avisos), `1` si los hay, `2` si el archivo no se puede leer.
+- Código de salida `0` si no hay errores (puede haber avisos), `1` si los hay, `2` si el archivo no se puede leer o la orden está mal, por ejemplo con unas reglas que no existen.
 - `--json` entrega el resultado en JSON para usarlo desde otro programa: `rules` (con qué reglas se validó), `valid`, `errors` y `warnings`. Es ASCII puro: una `ñ` sale como `\u00f1`.
 - Los archivos de `examples/` son **sintéticos**: inventados; no salen de ninguna persona ni empresa. «Válido» quiere decir que pasa las comprobaciones de este programa, no que el validador oficial lo aprobaría.
 
@@ -34,7 +34,7 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 - Campos presentes, incluidos los diagnósticos de egreso y de causa de muerte (los que admiten vacío pueden venir como `null`, que es lo que pide la norma; una cadena vacía `""` en los de tipo cadena da un aviso, no un error). Lo que falta por cubrir está en «Límites».
 - `codMunicipioResidencia` y `codZonaTerritorialResidencia` con valor si el país de residencia es Colombia (`170`). `registroSIRAS` debe ser `null` si `tipoUsuario` no es `10` ni `14`; si lo es y viene en `null` o vacío, sale un aviso (si la clave no está, es un error, como en cualquier campo), porque la 004 lo trata como notificación y no como rechazo (RVC095).
 - Aviso si el tipo de documento es `SI` y el número no tiene 10 dígitos (campo U02), y si un procedimiento trae `idMIPRES` y su `numAutorizacion` no tiene los 20 caracteres de la prescripción (campo P04). El requisito es de la norma; dejarlo en aviso es criterio de este programa, porque el PDF no dice si es rechazo o notificación. El validador oficial puede rechazarlo.
-- Los códigos y nombres CIE-11, `codigoVIDA` y `vrDispensacion` (57 campos, solo con la 004): si vienen, se revisan el tipo y el tamaño; si faltan, no pasa nada. En `medicamentos`, un aviso si hay `codDiagnosticoPrincipalCIE11` y no su nombre (campo M25, «obligatorio cuando el campo M24 es diligenciado»).
+- Los códigos y nombres CIE-11, `codigoVIDA` y `vrDispensacion` (57 campos, solo con la 004): si vienen, se revisan el tipo y el tamaño; si faltan, sale un solo aviso por archivo con cuántos son (ver «Límites»). En `medicamentos`, un aviso si hay `codDiagnosticoPrincipalCIE11` y no su nombre (campo M25, «obligatorio cuando el campo M24 es diligenciado»).
 - `peso` del recién nacido entre 400 y 6000 gramos (RVC058).
 - Al menos un usuario, y al menos un registro de servicios por usuario (RVG03 y RVG07).
 - Tipo: cadena entre comillas (`C`) o número sin comillas (`N`). Ningún número puede ser negativo, y `cantidadMedicamento`, `cantidadOS` y `diasTratamiento` deben ser mayores que cero. La excepción es `cantidadMedicamento` en una preparación magistral (`tipoMedicamento` `03`), donde la norma pide 0 en todos los principios activos menos el primero. `diasTratamiento` va en días completos: la norma pide aproximar hacia arriba, no usar fracciones (campo M15).
@@ -67,7 +67,7 @@ Lo que cambia en este programa entre una y otra:
 | `registroSIRAS` en `null` o vacío (RVC095) | error | aviso |
 | Número de documento de tipo `SI` (U02) | sin regla propia | 10 dígitos (aviso) |
 | `peso` del recién nacido (N08, RVC058) | de 500 a 5000 g, este programa no lo comprueba | de 400 a 6000 g |
-| CIE-11, `codigoVIDA` y `vrDispensacion` | existen, este programa no los comprueba | se comprueban si vienen |
+| CIE-11, `codigoVIDA` y `vrDispensacion` | existen, este programa no los comprueba | se comprueban si vienen; si faltan, un aviso |
 
 ## Fuente de la norma
 
@@ -86,8 +86,8 @@ Lo que cambia en este programa entre una y otra:
 - De las reglas `RVG`/`RVC` solo cubre `RVG03`, `RVG07`, `RVC058`, `RVC095` (sin cruzarla con la cobertura) y, en parte, el tipo y el tamaño del dato (`RVG04`, `RVG05`). No aplica las demás ni suma valores.
 - No comprueba que el primer principio activo de una preparación magistral traiga su cantidad.
 - No comprueba que la causa de muerte venga informada cuando el paciente falleció.
-- De los 192 campos de la 004 revisa 191. Falta `numDocumentoIdentificacion` del recién nacido (N03): la tabla dice que es un número (pág. 82), pero los ejemplos del mismo PDF y del Ministerio lo traen entre comillas. No se da por bueno ninguno de los dos.
-- Si falta la clave de un campo CIE-11, `codigoVIDA` o `vrDispensacion`, no lo dice. La norma pide informar todos los campos, con `null` o `0` cuando no hay dato (pág. 8), pero no aclara si una clave ausente es rechazo. `codigoVIDA` será obligatorio cuando entre en operación el sistema IHCE. En `vrDispensacion` la norma pide `0` si no aplica; aquí también pasa `null`, porque el tamaño es 0-15.
+- De los 192 campos de la 004 revisa 191. Falta `numDocumentoIdentificacion` del recién nacido (N03): la tabla dice que es un número (pág. 82; las páginas son las del visor, porque el PDF no las numera), pero los ejemplos del mismo PDF (págs. 89, 122 y 127) y del Ministerio lo traen entre comillas. El programa no dice nada de este campo, venga escrito como venga.
+- Si falta la clave de un campo CIE-11, `codigoVIDA` o `vrDispensacion`, da un aviso y no un error. La norma pide informar todos los campos, con `null` o `0` cuando no hay dato (pág. 8). `RVG01`, que es de rechazo, dice «Solo se podrá validar los RIPS si cumplen con la estructura establecida» (pág. 130), y la estructura incluye un «requerimiento mínimo de propiedades por objeto» (pág. 3). El PDF no dice cuáles son esas propiedades. Por eso una clave ausente puede ser rechazo, y aquí queda en aviso: no se ha comprobado qué hace el validador oficial. `codigoVIDA` será obligatorio cuando entre en operación el sistema IHCE (C22, pág. 42). En `medicamentos`, el PDF dice que `codDiagnosticoPrincipalCIE11` es opcional «durante la transición de la norma» (M24, pág. 92); no aclara si se puede omitir la clave, así que aquí también cuenta en el aviso, que lo dice. En `vrDispensacion` la norma pide `0` si no aplica (M28, pág. 100; S18, pág. 113); aquí también pasa `null`, porque el tamaño es 0-15.
 - Los campos que no están en las reglas, o que no están en las de la versión elegida, se ignoran.
 - Un número entero escrito como `5000.0` o `5e3` se lee como 5000 y no da error. No se ha comprobado si el validador oficial lo acepta escrito así.
 - Tres ejemplos que el Ministerio enlaza todavía como correctos (medicamentos, otros servicios y procedimientos, de junio de 2026) dan error con la 004, porque traen `idMIPRES` de 20 y 24 caracteres, y pasan con `--rules res-948-2026`. Aquí se sigue el PDF, que dice que ante una diferencia prevalece el documento (pág. 8).
