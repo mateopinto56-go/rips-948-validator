@@ -186,10 +186,14 @@ def validate(doc, rules):
                         if isinstance(item, dict):
                             missing += [f"{base}.servicios.{s}[{i}].{name}" for name, spec in rules["servicios"][s].items()
                                         if spec.startswith("?") and name not in item]
-    n = len(set(missing) - {p for p, _ in warnings})  # one warning per file, without those that have their own
+    missing = set(missing) - {p for p, _ in warnings}  # one warning per file, without those that have their own
+    n = len(missing)
     if n:
-        warnings.append(("$", f"{'falta 1 campo' if n == 1 else f'faltan {n} campos'} de la version 004 (CIE-11, codigoVIDA, vrDispensacion): "
-                              "la norma pide null o 0 cuando no hay dato (pag. 8); puede ser rechazo"))
+        m24 = any(re.search(r"\.medicamentos\[\d+\]\.codDiagnosticoPrincipalCIE11$", p) for p in missing)
+        warnings.append(("$", f"{'falta 1 campo' if n == 1 else f'faltan {n} campos'} (CIE-11, codigoVIDA, vrDispensacion): "
+                              "la norma pide null o 0 cuando no hay dato (pag. 8)"
+                              + (", aunque codDiagnosticoPrincipalCIE11 de medicamentos (M24) es opcional en la transicion (pag. 92)" if m24 else "")
+                              + "; puede ser rechazo"))
     failed = {p for p, _ in errors}  # an empty field that needs a value is an error: do not also suggest null
     return errors, [w for w in warnings if w[0] not in failed]
 

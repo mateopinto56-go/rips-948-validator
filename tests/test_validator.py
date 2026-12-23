@@ -527,13 +527,14 @@ class Validator(unittest.TestCase):
         for section, field, lo, _ in self.optional_strings():
             self.assertEqual(f"{section}[0].{field}: tamano 3" in out, lo == 4, f"{section}.{field}")
 
-    MISSING = "de la version 004 (CIE-11, codigoVIDA, vrDispensacion): la norma pide null o 0 cuando no hay dato (pag. 8); puede ser rechazo"
+    MISSING = "(CIE-11, codigoVIDA, vrDispensacion): la norma pide null o 0 cuando no hay dato (pag. 8)"
+    OPTIONAL = ", aunque codDiagnosticoPrincipalCIE11 de medicamentos (M24) es opcional en la transicion (pag. 92)"
 
     def test_v004_missing_optional_fields_give_one_warning_per_file(self):
         empty = {section: [{}] for section in self.CIE11}
         out = self.check(empty)
         self.assertIn("codPrestador: campo obligatorio ausente", out)
-        self.assertEqual(out.count(f"$: aviso: faltan 57 campos {self.MISSING}"), 1)
+        self.assertEqual(out.count(f"$: aviso: faltan 57 campos {self.MISSING}{self.OPTIONAL}; puede ser rechazo"), 1)
         for word in ("CIE11: ", "codigoVIDA: ", "vrDispensacion: "):
             self.assertNotIn(word, out)
         self.assertNotIn(self.MISSING, self.check(empty, *FIRST))
@@ -543,11 +544,20 @@ class Validator(unittest.TestCase):
         self.assertNotIn("aviso", self.check({"medicamentos": [first, second]}))
         del second["codigoVIDA"]
         out = self.check({"medicamentos": [first, second]})
-        self.assertIn(f"$: aviso: falta 1 campo {self.MISSING}", out)
+        self.assertIn(f"$: aviso: falta 1 campo {self.MISSING}; puede ser rechazo", out)
         self.assertIn("OK", out)
         del first["codigoVIDA"], first["vrDispensacion"]
         self.assertIn("$: aviso: faltan 3 campos", self.check({"medicamentos": [first, second]}))
         self.assertNotIn(self.MISSING, self.check({"medicamentos": [3, None]}))
+
+    def test_v004_warning_says_that_m24_is_optional_only_when_it_is_missing(self):
+        code = "codDiagnosticoPrincipalCIE11"  # the same name is in other sections, where the PDF does not call it optional
+        medicine, visit = self.medicamento(), self.consulta()
+        del medicine[code], visit[code]
+        out = self.check({"medicamentos": [medicine]})
+        self.assertIn(f"$: aviso: falta 1 campo {self.MISSING}{self.OPTIONAL}; puede ser rechazo", out)
+        self.assertIn("OK", out)
+        self.assertIn(f"$: aviso: falta 1 campo {self.MISSING}; puede ser rechazo", self.check({"consultas": [visit]}))
 
     def test_valid_example_has_every_field_of_version_004(self):
         self.assertNotIn("aviso", run(EX / "valido.sintetico.json").stdout)
