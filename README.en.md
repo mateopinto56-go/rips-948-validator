@@ -46,11 +46,11 @@ One file per annex version in `rules/`, selected with `--rules NAME`; each file 
 
 ## Norm source
 
-Resolución 948 de 2026 (14 May 2026) regulates the RIPS as support for the electronic health invoice and repealed Resoluciones 2275 de 2023, 558 and 1884 de 2024: <https://www.minsalud.gov.co/Normatividad_Nuevo/Resolucion%20No%2000948%20de%202026.pdf>. The default rules follow [Documento Técnico 1, version 004](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/campos-datos-validacion-rips-fev-doc-tec1-v04-nov2026.pdf), sections 4 and 6. The PDF cover says November 2026 and the Ministry's [site](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) lists it as of 15 December 2026. The first version is in the PDF of the resolution ("Lanzamiento", 29 April 2026).
+Resolución 948 de 2026 (14 May 2026) regulates the RIPS as support for the electronic health invoice and repealed Resoluciones 2275 de 2023, 558 and 1884 de 2024: <https://www.minsalud.gov.co/Normatividad_Nuevo/Resolucion%20No%2000948%20de%202026.pdf>. The default rules follow [Documento Técnico 1, version 004](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/campos-datos-validacion-rips-fev-doc-tec1-v04-nov2026.pdf), sections 4, 5 and 6. The PDF cover says November 2026 and the Ministry's [site](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) lists it as of 15 December 2026. The first version is in the PDF of the resolution ("Lanzamiento", 29 April 2026).
 
 **In force since:** the PDF gives no date of application, although article 10 of the resolution asks for one. The site announced for 9 December 2026 a release of the official validator that already uses several of these changes (SIRAS for `10` and `14`, document type `SI`). That is why 004 is the default.
 
-**What has been checked:** the field tables (section 4) and the rule tables (section 6) of both Ministry PDFs, field by field. We have not compared the results with the official validator.
+**What has been checked:** the field tables (section 4) and the rule tables (sections 5 and 6) of both Ministry PDFs, field by field. We have not compared the results with the official validator.
 
 Summary of the resolution by a third party, in Spanish: <https://www.cerlatam.com/normatividad/minsalud-resolucion-948-de-202614-may-2026/>. Previous norm, for historical reference only: Resolución 2275 de 2023, Anexo Técnico 1.
 

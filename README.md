@@ -72,10 +72,10 @@ Lo que cambia en este programa entre una y otra:
 ## Fuente de la norma
 
 - Resolución 948 de 2026 (Minsalud, 14 de mayo de 2026): reglamenta el RIPS como soporte de la factura electrónica de venta en salud y deroga las Resoluciones 2275 de 2023, 558 y 1884 de 2024. Texto oficial: <https://www.minsalud.gov.co/Normatividad_Nuevo/Resolucion%20No%2000948%20de%202026.pdf>
-- Las reglas por defecto siguen el **Documento Técnico 1, versión 004** («Especificaciones técnicas de los campos de datos y las reglas de validación del RIPS como soporte de la FEV en salud»), secciones 4 y 6: <https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/campos-datos-validacion-rips-fev-doc-tec1-v04-nov2026.pdf>. La portada del PDF dice noviembre de 2026 y el [micrositio](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) lo da como publicado el 15 de diciembre de 2026.
+- Las reglas por defecto siguen el **Documento Técnico 1, versión 004** («Especificaciones técnicas de los campos de datos y las reglas de validación del RIPS como soporte de la FEV en salud»), secciones 4, 5 y 6: <https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/campos-datos-validacion-rips-fev-doc-tec1-v04-nov2026.pdf>. La portada del PDF dice noviembre de 2026 y el [micrositio](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) lo da como publicado el 15 de diciembre de 2026.
 - **Desde cuándo se aplica:** el PDF no trae fecha de entrada en aplicación, aunque el artículo 10 de la resolución la pide. El micrositio anuncia para el 9 de diciembre de 2026 una versión del validador oficial que ya usa varios de estos cambios (SIRAS para `10` y `14`, documento `SI`). Por eso la 004 es la opción por defecto.
 - La primera versión viene en el PDF de la resolución (versión Lanzamiento, 29 de abril de 2026).
-- **Qué se ha contrastado:** las tablas de campos (sección 4) y de reglas (sección 6) de los dos PDF del Ministerio, campo a campo. No se ha comparado con el validador oficial en marcha.
+- **Qué se ha contrastado:** las tablas de campos (sección 4) y de reglas (secciones 5 y 6) de los dos PDF del Ministerio, campo a campo. No se ha comparado con el validador oficial en marcha.
 - Resumen de la resolución (tercero): <https://www.cerlatam.com/normatividad/minsalud-resolucion-948-de-202614-may-2026/>
 - Norma anterior, solo como referencia histórica: Resolución 2275 de 2023, Anexo Técnico 1.
 
