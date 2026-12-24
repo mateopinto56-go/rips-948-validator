@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""rips-948-validator: validate the structure of a Colombian RIPS JSON file (one invoice).
+HELP = """rips-948-validator: validate the structure of a Colombian RIPS JSON file (one invoice).
 
   rips-948-validator FILE [--json] [--rules NAME]
 
@@ -9,7 +9,7 @@ Sigue la versión 004 del Documento Técnico 1 (Resolución 948 de 2026), public
 Rules live in rules/<NAME>.json (default: res-948-2026-v004; res-948-2026 is the first version, 29 April 2026). Exit codes: 0 no errors (there may be warnings), 1 errors found, 2 usage or unreadable input.
 """
 import argparse, json, math, re, sys, unicodedata
-from datetime import datetime
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
@@ -144,6 +144,111 @@ def check_array(items, fields, path, errors, warnings, notices=()):
             if got and got != list(range(1, len(got) + 1)):
                 errors.append((f"{path}[].{name}", "debe iniciar en 1 y aumentar de uno en uno, sin repetidos"))
 
+def moment(v):
+    """datetime of a well formed date or date and time, else None: its format has its own error. A date alone is the start of that day."""
+    if isinstance(v, str) and not check_value(v, "C:16@dt"):
+        return datetime.strptime(v, "%Y-%m-%d %H:%M")
+    if isinstance(v, str) and not check_value(v, "C:10@d"):
+        return datetime.strptime(v, "%Y-%m-%d")
+    return None
+
+def age(born, day):
+    return day.year - born.year - ((day.month, day.day) < (born.month, born.day))
+
+def table_checks(doc, rules, failed):
+    """Return (errors, warnings) for the codes that are not in their SISPRO table. Fields in failed already have an error."""
+    errors, warnings = [], []
+    tables = rules.get("tablas", {})
+    codes = {name: {k: set(v.split()) for k, v in t.items()} for name, t in rules.get("codigos", {}).get("tablas", {}).items()}
+    def check(item, section, path):
+        for field, table in tables.get(section, {}).items() if isinstance(item, dict) else ():
+            v, where = item.get(field), f"{path}.{field}"
+            if v in (None, "") or where in failed:
+                continue
+            if isinstance(table, list):
+                if v not in table:
+                    errors.append((where, f"debe ser uno de {', '.join(table)}"))
+            elif str(v) not in codes[table]["si"]:
+                copy = f"la tabla {table} de SISPRO (copia del {rules['codigos']['fecha']})"
+                if str(v) in codes[table].get("no", ()):
+                    warnings.append((where, f"el codigo esta sin habilitar en {copy}; puede ser rechazo"))
+                else:
+                    errors.append((where, f"el codigo no esta en {copy}"))
+    check(doc, "raiz", "$")
+    for i, u in enumerate(doc["usuarios"]):
+        check(u, "usuarios", f"$.usuarios[{i}]")
+        svc = u.get("servicios") if isinstance(u, dict) else None
+        for s in SECTIONS if isinstance(svc, dict) else ():
+            for j, item in enumerate(svc[s] if isinstance(svc.get(s), list) else ()):
+                check(item, s, f"$.usuarios[{i}].servicios.{s}[{j}]")
+    return errors, warnings
+
+def cross_check(item, kind, args, born, now):
+    """Return (field, message) for each cross rule of rules["cruces"] that item breaks. Values with an error of their own are skipped."""
+    at = {a: moment(item.get(a)) for a in args if isinstance(a, str)}
+    whole = {a: item[a] for a in args if isinstance(a, str) and type(item.get(a)) is int}
+    first = args[0]
+    if kind == "no_futura" and at[first] and at[first] > now:
+        yield first, "es posterior a la fecha y hora de hoy en Colombia"
+    elif kind == "tras_nacer" and at[first] and born and at[first] < born:
+        yield first, "es anterior al nacimiento del usuario"
+    elif kind == "en_orden" and at[first] and at[args[1]] and at[first] > at[args[1]]:
+        yield args[1], f"es anterior a {first}"
+    elif kind == "horas" and at[first] and at[args[1]] and at[first] <= at[args[1]]:
+        hours = (at[args[1]] - at[first]).total_seconds() / 3600
+        if hours < args[2]:
+            yield args[1], f"la estancia dura menos de {args[2]} horas"
+        elif args[3] is not None and hours > args[3]:
+            yield args[1], f"la estancia dura mas de {args[3]} horas"
+    elif kind == "edad_y_documento" and moment(item.get("fechaNacimiento")) and isinstance(item.get("tipoDocumentoIdentificacion"), str):
+        low, high = first.get(item["tipoDocumentoIdentificacion"], (0, None))
+        born = moment(item["fechaNacimiento"])
+        services = item.get("servicios") if isinstance(item.get("servicios"), dict) else {}
+        days = [moment(x.get(f)) for s in services.values() if isinstance(s, list) for x in s if isinstance(x, dict)
+                for f in ("fechaInicioAtencion", "fechaDispensAdmon", "fechaSuministroTecnologia")]
+        days = [d for d in days if d] or [now]
+        if age(born, max(days)) < low or high and age(born, min(days)) >= high:  # any service date that fits is enough
+            yield "tipoDocumentoIdentificacion", "no corresponde a la edad del usuario"
+    elif kind == "entre" and first in whole and not args[1] <= whole[first] <= args[2]:
+        yield first, f"debe estar entre {args[1]} y {args[2]}"
+    elif kind == "producto" and len(whole) == 3 and whole[first] and item.get("tipoMedicamento") != "03":  # 03: a compound, its total goes in one line
+        if whole[first] != whole[args[1]] * whole[args[2]]:
+            yield first, f"no es {args[1]} por {args[2]}"
+    elif kind == "obligatorio_con" and item.get(args[1]) == args[2] and first in item and item[first] in (None, ""):
+        yield first, f"obligatorio cuando {args[1]} es {args[2]}"
+    elif kind in ("distinto_del_primero", "sin_repetir"):
+        for i, name in enumerate(args[1:], 1):
+            for other in args[:1] if kind == "distinto_del_primero" else args[:i]:
+                if isinstance(item.get(name), str) and item[name] and item[name] == item.get(other):
+                    yield name, f"repite el codigo de {other}"
+                    break
+
+def cross_checks(doc, rules, now):
+    """Return (errors, warnings) of the rules that compare values with each other or with today's date."""
+    found = {"R": [], "N": []}
+    users = [(f"$.usuarios[{i}]", u) for i, u in enumerate(doc["usuarios"]) if isinstance(u, dict)]
+    lists = [("usuarios", None, users)]
+    for path, u in users:
+        svc = u.get("servicios") if isinstance(u.get("servicios"), dict) else {}
+        for s in SECTIONS:
+            if isinstance(svc.get(s), list):
+                lists.append((s, moment(u.get("fechaNacimiento")), [(f"{path}.servicios.{s}[{i}]", x) for i, x in enumerate(svc[s]) if isinstance(x, dict)]))
+    for section, born, items in lists:
+        for rule, level, kind, *args in rules.get("cruces", {}).get(section, ()):
+            seen = {}
+            for path, item in items:
+                if kind == "sin_repetidos":  # the same person twice, whatever the services
+                    key = json.dumps({k: v for k, v in item.items() if k not in ("consecutivo", "servicios")}, sort_keys=True, default=str)
+                    hits = [("numDocumentoIdentificacion", f"usuario repetido, con los mismos datos que {seen[key]}")] if key in seen else []
+                elif kind == "mismo_y_misma_fecha":
+                    key = tuple(str(item.get(a)) for a in args)
+                    hits = [(args[0], f"mismo codigo, fecha y hora que {seen[key]}")] if key in seen and item.get(args[0]) else []
+                else:
+                    key, hits = None, cross_check(item, kind, args, born, now)
+                seen.setdefault(key, path)
+                found[level] += [(f"{path}.{name}", f"{msg} ({rule}{', notificacion' if level == 'N' else ''})") for name, msg in hits]
+    return found["R"], found["N"]
+
 def validate(doc, rules):
     """Return (errors, warnings), each a list of (path, message)."""
     errors, warnings, missing = [], [], []
@@ -186,6 +291,13 @@ def validate(doc, rules):
                         if isinstance(item, dict):
                             missing += [f"{base}.servicios.{s}[{i}].{name}" for name, spec in rules["servicios"][s].items()
                                         if spec.startswith("?") and name not in item]
+    if isinstance(doc.get("usuarios"), list):
+        more = cross_checks(doc, rules, datetime.now(timezone(timedelta(hours=-5))).replace(tzinfo=None))
+        errors += more[0]
+        warnings += more[1]
+        more = table_checks(doc, rules, {p for p, _ in errors})
+        errors += more[0]
+        warnings += more[1]
     missing = set(missing) - {p for p, _ in warnings}  # one warning per file, without those that have their own
     n = len(missing)
     if n:
@@ -199,13 +311,15 @@ def validate(doc, rules):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="rips-948-validator", formatter_class=argparse.RawDescriptionHelpFormatter,
-                                 description="\n".join(__doc__.splitlines()[i] for i in (0, 4, 5, 7)))
+                                 description="\n".join(HELP.splitlines()[i] for i in (0, 4, 5, 7)))
     ap.add_argument("file")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--rules", default=DEFAULT_RULES, help="rules file name in rules/ (default %(default)s)")
     a = ap.parse_args(argv)
     try:
         rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
+        if "tablas" in rules:
+            rules["codigos"] = json.loads((RULES_DIR / "tablas-sispro.json").read_text(encoding="utf-8"))
         doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys, parse_float=read_number)
     except (OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)

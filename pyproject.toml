@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rips-948-validator"
+version = "0.2.0"
+description = "Validador del RIPS en JSON (Resolución 948 de 2026, Colombia)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+
+[project.urls]
+Repository = "https://github.com/mateopinto56-go/rips-948-validator"
+
+# The program is one file that looks for ../rules: installing both with the same layout is all it needs.
+[tool.setuptools]
+packages = []
+script-files = ["bin/rips-948-validator"]
+
+[tool.setuptools.data-files]
+rules = ["rules/*.json"]

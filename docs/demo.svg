@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 780 377" width="780" height="377" role="img" aria-label="rips-948-validator: qué campo falla y dónde">
+<style>text{font:14px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre}.o{fill:#f0f6fc;font-weight:600}.s{fill:#b6c2cf}.e{fill:#ffb4a8}@media (prefers-reduced-motion:no-preference){.l{opacity:0;animation:v .01s forwards}@keyframes v{to{opacity:1}}}</style>
+<rect width="780" height="377" rx="8" fill="#0d1117"/><text x="390.0" y="25" text-anchor="middle" fill="#8b98a5" style="font-size:13px">rips-948-validator: qué campo falla y dónde</text>
+<text class="l o" x="20" y="56" style="animation-delay:0.40s" textLength="548" lengthAdjust="spacingAndGlyphs">$ python3 bin/rips-948-validator examples/invalido.sintetico.json</text>
+<text class="l e" x="20" y="77" style="animation-delay:1.30s" textLength="531" lengthAdjust="spacingAndGlyphs">$.numDocumentoIdObligado: tamano 2 fuera de lo permitido (4-12)</text>
+<text class="l e" x="20" y="98" style="animation-delay:1.42s" textLength="582" lengthAdjust="spacingAndGlyphs">$.usuarios[0].fechaNacimiento: formato invalido, se espera AAAA-MM-DD</text>
+<text class="l e" x="20" y="119" style="animation-delay:1.54s" textLength="700" lengthAdjust="spacingAndGlyphs">$.usuarios[].consecutivo: debe iniciar en 1 y aumentar de uno en uno, sin repetidos</text>
+<text class="l e" x="20" y="140" style="animation-delay:1.66s" textLength="641" lengthAdjust="spacingAndGlyphs">$.usuarios[0].servicios.consultas[0].codPrestador: campo obligatorio ausente</text>
+<text class="l e" x="20" y="161" style="animation-delay:1.78s" textLength="717" lengthAdjust="spacingAndGlyphs">$.usuarios[0].servicios.consultas[0].fechaInicioAtencion: formato invalido, se espera</text>
+<text class="l e" x="20" y="182" style="animation-delay:1.90s" textLength="152" lengthAdjust="spacingAndGlyphs">  AAAA-MM-DD HH:MM</text>
+<text class="l e" x="20" y="203" style="animation-delay:2.02s" textLength="708" lengthAdjust="spacingAndGlyphs">$.usuarios[0].servicios.consultas[0].codConsulta: tamano 4 fuera de lo permitido (6)</text>
+<text class="l e" x="20" y="224" style="animation-delay:2.14s" textLength="666" lengthAdjust="spacingAndGlyphs">$.usuarios[0].servicios.consultas[0].vrServicio: debe ser numero (sin comillas)</text>
+<text class="l e" x="20" y="245" style="animation-delay:2.26s" textLength="733" lengthAdjust="spacingAndGlyphs">$: aviso: faltan 18 campos (CIE-11, codigoVIDA, vrDispensacion): la norma pide null o 0</text>
+<text class="l e" x="20" y="266" style="animation-delay:2.38s" textLength="405" lengthAdjust="spacingAndGlyphs">  cuando no hay dato (pag. 8); puede ser rechazo</text>
+<text class="l e" x="20" y="287" style="animation-delay:2.50s" textLength="261" lengthAdjust="spacingAndGlyphs">7 error(es) [res-948-2026-v004]</text>
+<text class="l o" x="20" y="329" style="animation-delay:3.72s" textLength="531" lengthAdjust="spacingAndGlyphs">$ python3 bin/rips-948-validator examples/valido.sintetico.json</text>
+<text class="l s" x="20" y="350" style="animation-delay:4.62s" textLength="185" lengthAdjust="spacingAndGlyphs">OK [res-948-2026-v004]</text>
+</svg>
