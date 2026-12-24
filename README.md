@@ -35,6 +35,15 @@ uvx --from git+https://github.com/mateopinto56-go/rips-948-validator rips-948-va
 - `--json` entrega el resultado en JSON para usarlo desde otro programa: `rules` (con qué reglas se validó), `valid`, `errors` y `warnings`. Es ASCII puro: una `ñ` sale como `\u00f1`.
 - Los archivos de `examples/` son **sintéticos**: inventados; no salen de ninguna persona ni empresa. «Válido» quiere decir que pasa las comprobaciones de este programa, no que el validador oficial lo aprobaría.
 
+## Un caso real
+
+El ejemplo de urgencias que el Ministerio publica como correcto trae una fecha con el mes en cero, `2026-0-22 23:21`. A simple vista no se nota. El programa lo dice con su sitio:
+
+```
+$.usuarios[0].servicios.urgencias[0].fechaInicioAtencion: tamano 15 fuera de lo permitido (16)
+1 error(es) [res-948-2026-v004]
+```
+
 ## Qué revisa
 
 Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`), cada elemento de `usuarios[]` y cada servicio de `servicios` (`consultas`, `procedimientos`, `urgencias`, `hospitalizacion`, `recienNacidos`, `medicamentos`, `otrosServicios`):
