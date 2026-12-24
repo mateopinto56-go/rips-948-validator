@@ -1,7 +1,7 @@
 {
   "version": "res-948-2026-v004",
   "fuente": "Resolucion 948 de 2026 (Minsalud, 14-may-2026), Documento Tecnico 1 'Especificaciones tecnicas de los campos de datos y las reglas de validacion del RIPS como soporte de la FEV en salud', version 004: la portada dice noviembre de 2026 y el micrositio de facturacion electronica la publica con fecha 15 de diciembre de 2026. Secciones 4 'Detalle de los datos de RIPS', 5 'Validaciones generales' y 6 'Validaciones por campo'. https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/campos-datos-validacion-rips-fev-doc-tec1-v04-nov2026.pdf",
-  "formato": "TIPO:TAMANO. TIPO C=cadena, N=numero, sin decimales si el tamano no trae (a,b) (pag. 6: la longitud decimal 'sera informada en cada campo'; seccion 1.5, pag. 7-8: con formato 0-11 o 1-11, informar 1,105.13 'No es posible'). TAMANO: lista separada por comas de n o a-b; 0 permite null (en cadenas, \"\" pasa con aviso); * sin limite; (a,b) admite decimales, hasta a cifras enteras y b decimales (seccion 1.5, pag. 7). Sufijos: @dt fecha-hora AAAA-MM-DD HH:MM, @d fecha AAAA-MM-DD, @seq consecutivo 1,2,3..., @pos mayor que cero, @pos;campo=valor igual pero admite 0 si ese otro campo del mismo registro tiene ese valor. obligatorio_si: [campo, otro campo, valor] = campo no puede venir vacio cuando el otro tiene ese valor. null_si_no: igual, pero campo debe ser null cuando el otro NO tiene ninguno de esos valores. @a-b el numero va de a hasta b. avisos: por seccion, [campo, otro campo, valores, patron, motivo] = aviso si el otro tiene uno de esos valores (null = cualquier valor) y campo no cumple el patron. ? delante del tipo = el campo se revisa si viene; si falta no da error, sino un solo aviso por archivo (campos CIE-11, codigoVIDA y vrDispensacion). fuente_campos: pagina del PDF del Documento Tecnico 1, version 004, de donde sale cada regla (el PDF no lleva numeros de pagina impresos).",
+  "formato": "TIPO:TAMANO. TIPO C=cadena, N=numero, sin decimales si el tamano no trae (a,b) (pag. 6: la longitud decimal 'sera informada en cada campo'; seccion 1.5, pag. 7-8: con formato 0-11 o 1-11, informar 1,105.13 'No es posible'). TAMANO: lista separada por comas de n o a-b; 0 permite null (en cadenas, \"\" pasa con aviso); * sin limite; (a,b) admite decimales, hasta a cifras enteras y b decimales (seccion 1.5, pag. 7). Sufijos: @dt fecha-hora AAAA-MM-DD HH:MM, @d fecha AAAA-MM-DD, @seq consecutivo 1,2,3..., @pos mayor que cero, @pos;campo=valor igual pero admite 0 si ese otro campo del mismo registro tiene ese valor. obligatorio_si: [campo, otro campo, valor] = campo no puede venir vacio cuando el otro tiene ese valor. null_si_no: igual, pero campo debe ser null cuando el otro NO tiene ninguno de esos valores. @a-b el numero va de a hasta b. avisos: por seccion, [campo, otro campo, valores, patron, motivo] = aviso si el otro tiene uno de esos valores (null = cualquier valor) y campo no cumple el patron. ? delante del tipo = el campo se revisa si viene; si falta no da error, sino un solo aviso por archivo (campos CIE-11, codigoVIDA y vrDispensacion). cruces: por seccion, [regla, R (rechazo) o N (notificacion), comprobacion, campos y limites] = reglas que comparan unos datos con otros o con la fecha de hoy; las que necesitan la factura no estan. tablas: por seccion, campo = tabla de SISPRO (tablas-sispro.json) donde debe estar el codigo, o la lista de los valores que admite el documento; codTecnologiaSalud no se busca porque tambien admite codigos de MIPRES, IUM y CUM. fuente_cruces: pagina de cada una. fuente_campos: pagina del PDF del Documento Tecnico 1, version 004, de donde sale cada regla (el PDF no lleva numeros de pagina impresos).",
   "fuente_campos": {
     "raiz.numDocumentoIdObligado": "seccion 4.1, campo T01, pag. 19",
     "raiz.numFactura": "seccion 4.1, campo T02, pag. 19",
@@ -233,6 +233,149 @@
     "procedimientos": [
       ["numAutorizacion", "idMIPRES", null, ".{20}", "con idMIPRES informado aqui va el ID de prescripcion de MIPRES, de 20 caracteres (campo P04); puede ser rechazo"]
     ]
+  },
+  "cruces": {
+    "usuarios": [
+      ["RVG12", "R", "sin_repetidos"],
+      ["RVC006", "R", "no_futura", "fechaNacimiento"],
+      ["RVC007", "N", "edad_y_documento", {"RC": [0, 8], "TI": [7, 19], "CC": [18, null]}]
+    ],
+    "consultas": [
+      ["RVC013", "R", "no_futura", "fechaInicioAtencion"],
+      ["RVC079", "R", "tras_nacer", "fechaInicioAtencion"],
+      ["RVC086", "R", "distinto_del_primero", "codDiagnosticoPrincipal", "codDiagnosticoRelacionado1", "codDiagnosticoRelacionado2", "codDiagnosticoRelacionado3"],
+      ["RVC087", "R", "sin_repetir", "codDiagnosticoRelacionado1", "codDiagnosticoRelacionado2", "codDiagnosticoRelacionado3"]
+    ],
+    "procedimientos": [
+      ["RVC013", "R", "no_futura", "fechaInicioAtencion"],
+      ["RVC079", "R", "tras_nacer", "fechaInicioAtencion"],
+      ["RVC086", "R", "distinto_del_primero", "codDiagnosticoPrincipal", "codDiagnosticoRelacionado"]
+    ],
+    "urgencias": [
+      ["RVC038", "R", "no_futura", "fechaInicioAtencion"],
+      ["RVC081", "R", "tras_nacer", "fechaInicioAtencion"],
+      ["RVC039", "R", "en_orden", "fechaInicioAtencion", "fechaEgreso"],
+      ["RVC043", "R", "no_futura", "fechaEgreso"],
+      ["RVC080", "R", "tras_nacer", "fechaEgreso"],
+      ["RVC040", "N", "horas", "fechaInicioAtencion", "fechaEgreso", 0, 48],
+      ["RVC088", "R", "distinto_del_primero", "codDiagnosticoPrincipalE", "codDiagnosticoRelacionadoE1", "codDiagnosticoRelacionadoE2", "codDiagnosticoRelacionadoE3"],
+      ["RVC089", "R", "sin_repetir", "codDiagnosticoRelacionadoE1", "codDiagnosticoRelacionadoE2", "codDiagnosticoRelacionadoE3"]
+    ],
+    "hospitalizacion": [
+      ["RVC038", "R", "no_futura", "fechaInicioAtencion"],
+      ["RVC081", "R", "tras_nacer", "fechaInicioAtencion"],
+      ["RVC039", "R", "en_orden", "fechaInicioAtencion", "fechaEgreso"],
+      ["RVC043", "R", "no_futura", "fechaEgreso"],
+      ["RVC080", "R", "tras_nacer", "fechaEgreso"],
+      ["RVC041", "N", "horas", "fechaInicioAtencion", "fechaEgreso", 6, null],
+      ["RVC088", "R", "distinto_del_primero", "codDiagnosticoPrincipalE", "codDiagnosticoRelacionadoE1", "codDiagnosticoRelacionadoE2", "codDiagnosticoRelacionadoE3"],
+      ["RVC089", "R", "sin_repetir", "codDiagnosticoRelacionadoE1", "codDiagnosticoRelacionadoE2", "codDiagnosticoRelacionadoE3"]
+    ],
+    "recienNacidos": [
+      ["RVC045", "R", "no_futura", "fechaNacimiento"],
+      ["RVC046", "R", "en_orden", "fechaNacimiento", "fechaEgreso"],
+      ["RVC043", "R", "no_futura", "fechaEgreso"],
+      ["RVC080", "R", "tras_nacer", "fechaEgreso"],
+      ["RVC057", "R", "entre", "edadGestacional", 20, 46],
+      ["RVC097", "N", "entre", "numConsultasCPrenatal", 0, 15]
+    ],
+    "medicamentos": [
+      ["RVC013", "R", "no_futura", "fechaDispensAdmon"],
+      ["RVC079", "R", "tras_nacer", "fechaDispensAdmon"],
+      ["RVC086", "R", "distinto_del_primero", "codDiagnosticoPrincipal", "codDiagnosticoRelacionado"],
+      ["RVC094", "N", "producto", "vrServicio", "cantidadMedicamento", "vrUnitMedicamento"],
+      ["RVG13", "N", "mismo_y_misma_fecha", "codTecnologiaSalud", "fechaDispensAdmon"]
+    ],
+    "otrosServicios": [
+      ["RVC013", "R", "no_futura", "fechaSuministroTecnologia"],
+      ["RVC079", "R", "tras_nacer", "fechaSuministroTecnologia"],
+      ["RVC066", "R", "obligatorio_con", "nomTecnologiaSalud", "tipoOS", "01"]
+    ]
+  },
+  "fuente_cruces": {"RVC006": "seccion 6, pag. 134", "RVC007": "seccion 6, pag. 134; edades por documento: campo U04, pag. 22-23", "RVC013": "seccion 6, pag. 136", "RVC038": "seccion 6, pag. 141", "RVC039": "seccion 6, pag. 141", "RVC040": "seccion 6, pag. 141", "RVC041": "seccion 6, pag. 141", "RVC043": "seccion 6, pag. 142", "RVC045": "seccion 6, pag. 142", "RVC046": "seccion 6, pag. 142", "RVC057": "seccion 6, pag. 144", "RVC066": "seccion 6, pag. 146", "RVC079": "seccion 6, pag. 149", "RVC080": "seccion 6, pag. 149", "RVC081": "seccion 6, pag. 149", "RVC086": "seccion 6, pag. 151", "RVC087": "seccion 6, pag. 151", "RVC088": "seccion 6, pag. 151", "RVC089": "seccion 6, pag. 151", "RVC094": "seccion 6, pag. 152", "RVC097": "seccion 6, pag. 153", "RVG12": "seccion 5, pag. 131", "RVG13": "seccion 5, pag. 131"},
+  "tablas": {
+    "raiz": {
+      "tipoNota": "TipoNota"
+    },
+    "usuarios": {
+      "tipoDocumentoIdentificacion": "TipoIdPISIS",
+      "tipoUsuario": "RIPSTipoUsuarioVersion2",
+      "codSexo": "Sexo",
+      "codPaisResidencia": "Pais",
+      "codMunicipioResidencia": "Municipio",
+      "codZonaTerritorialResidencia": "ZonaVersion2",
+      "incapacidad": "LstSiNo",
+      "codPaisOrigen": "Pais"
+    },
+    "consultas": {
+      "codConsulta": "CUPSRips",
+      "modalidadGrupoServicioTecSal": "ModalidadAtencion",
+      "grupoServicios": "GrupoServicios",
+      "codServicio": "Servicios",
+      "finalidadTecnologiaSalud": "RIPSFinalidadConsultaVersion2",
+      "causaMotivoAtencion": "RIPSCausaExternaVersion2",
+      "tipoDiagnosticoPrincipal": "RIPSTipoDiagnosticoPrincipalVersion2",
+      "tipoDocumentoIdentificacion": ["CC", "CE", "CD", "PA", "SC", "PE", "DE", "PT"],
+      "conceptoRecaudo": "conceptoRecaudo",
+      "codDiagnosticoPrincipal": "CIE10",
+      "codDiagnosticoRelacionado1": "CIE10",
+      "codDiagnosticoRelacionado2": "CIE10",
+      "codDiagnosticoRelacionado3": "CIE10"
+    },
+    "procedimientos": {
+      "codProcedimiento": "CUPSRips",
+      "viaIngresoServicioSalud": "ViaIngresoUsuario",
+      "modalidadGrupoServicioTecSal": "ModalidadAtencion",
+      "grupoServicios": "GrupoServicios",
+      "codServicio": "Servicios",
+      "finalidadTecnologiaSalud": "RIPSFinalidadConsultaVersion2",
+      "tipoDocumentoIdentificacion": ["CC", "CE", "CD", "PA", "SC", "PE", "DE", "PT"],
+      "conceptoRecaudo": "conceptoRecaudo",
+      "codDiagnosticoPrincipal": "CIE10",
+      "codDiagnosticoRelacionado": "CIE10",
+      "codComplicacion": "CIE10"
+    },
+    "urgencias": {
+      "causaMotivoAtencion": "RIPSCausaExternaVersion2",
+      "condicionDestinoUsuarioEgreso": "CondicionyDestinoUsuarioEgreso",
+      "codDiagnosticoPrincipal": "CIE10",
+      "codDiagnosticoPrincipalE": "CIE10",
+      "codDiagnosticoRelacionadoE1": "CIE10",
+      "codDiagnosticoRelacionadoE2": "CIE10",
+      "codDiagnosticoRelacionadoE3": "CIE10",
+      "codDiagnosticoCausaMuerte": "CIE10"
+    },
+    "hospitalizacion": {
+      "viaIngresoServicioSalud": "ViaIngresoUsuario",
+      "causaMotivoAtencion": "RIPSCausaExternaVersion2",
+      "condicionDestinoUsuarioEgreso": "CondicionyDestinoUsuarioEgreso",
+      "codDiagnosticoPrincipal": "CIE10",
+      "codDiagnosticoPrincipalE": "CIE10",
+      "codDiagnosticoRelacionadoE1": "CIE10",
+      "codDiagnosticoRelacionadoE2": "CIE10",
+      "codDiagnosticoRelacionadoE3": "CIE10",
+      "codComplicacion": "CIE10",
+      "codDiagnosticoCausaMuerte": "CIE10"
+    },
+    "recienNacidos": {
+      "tipoDocumentoIdentificacion": ["CN", "RC", "MS"],
+      "codSexoBiologico": "Sexo (Extra II)",
+      "condicionDestinoUsuarioEgreso": "CondicionyDestinoUsuarioEgreso",
+      "codDiagnosticoPrincipal": "CIE10",
+      "codDiagnosticoCausaMuerte": "CIE10"
+    },
+    "medicamentos": {
+      "tipoMedicamento": "TipoMedicamentoPOSVersion2",
+      "tipoDocumentoIdentificacion": ["CC", "CE", "CD", "PA", "SC", "PE", "DE", "PT"],
+      "conceptoRecaudo": "conceptoRecaudo",
+      "codDiagnosticoPrincipal": "CIE10",
+      "codDiagnosticoRelacionado": "CIE10"
+    },
+    "otrosServicios": {
+      "tipoOS": "TipoOtrosServicios",
+      "tipoDocumentoIdentificacion": ["CC", "CE", "CD", "PA", "SC", "PE", "DE", "PT"],
+      "conceptoRecaudo": "conceptoRecaudo"
+    }
   },
   "servicios": {
     "consultas": {

@@ -1,4 +1,4 @@
-import json, os, re, subprocess, tempfile, unittest
+import json, os, re, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -54,6 +54,93 @@ class Validator(unittest.TestCase):
                             ("2026-1-5  09:30", "C:16@dt"), ("2026-01-05\n09:30", "C:16@dt")):
             self.assertIsNotNone(check(value, spec), repr(value))
         self.assertIsNone(check("2026-01-05 09:30", "C:16@dt"))
+
+    def test_rules_that_compare_values_with_each_other_or_with_today(self):
+        """Each rule: a change that breaks it, and the nearest one that does not. All data is invented."""
+        stay = {"codPrestador": "110000000001", "fechaInicioAtencion": "2026-06-10 09:30", "fechaEgreso": "2026-06-11 09:30",
+                "codDiagnosticoPrincipalE": "K359", "codDiagnosticoRelacionadoE1": None, "codDiagnosticoRelacionadoE2": None,
+                "codDiagnosticoRelacionadoE3": None}
+        born = {"fechaNacimiento": "2026-06-10 09:30", "fechaEgreso": "2026-06-11 09:30"}
+        line = {"fechaDispensAdmon": "2026-06-10 09:30", "codTecnologiaSalud": "19900001-1", "tipoMedicamento": "01",
+                "codDiagnosticoPrincipal": "K359", "cantidadMedicamento": 3, "vrUnitMedicamento": 500, "vrServicio": 1500}
+        other = {"fechaSuministroTecnologia": "2026-06-10 09:30", "tipoOS": "01", "nomTecnologiaSalud": "Invento"}
+        visit, act = self.consulta(), {"fechaInicioAtencion": "2026-06-10 09:30", "codDiagnosticoPrincipal": "K359"}
+        far, before = "2999-01-01 00:00", "1990-01-14 23:59"  # the user was born on 1990-01-15
+        cases = [
+            ("RVC013", "consultas", visit, {"fechaInicioAtencion": far}, {}),
+            ("RVC013", "procedimientos", act, {"fechaInicioAtencion": far}, {}),
+            ("RVC013", "medicamentos", line, {"fechaDispensAdmon": far}, {}),
+            ("RVC013", "otrosServicios", other, {"fechaSuministroTecnologia": far}, {}),
+            ("RVC079", "consultas", visit, {"fechaInicioAtencion": before}, {"fechaInicioAtencion": "1990-01-15 00:00"}),
+            ("RVC079", "procedimientos", act, {"fechaInicioAtencion": before}, {"fechaInicioAtencion": "1990-01-15 00:00"}),
+            ("RVC079", "medicamentos", line, {"fechaDispensAdmon": before}, {"fechaDispensAdmon": "1990-01-15 00:00"}),
+            ("RVC079", "otrosServicios", other, {"fechaSuministroTecnologia": before}, {"fechaSuministroTecnologia": "1990-01-15 00:00"}),
+            ("RVC086", "consultas", visit, {"codDiagnosticoRelacionado2": "Z000"}, {"codDiagnosticoRelacionado2": "Z001"}),
+            ("RVC086", "procedimientos", act, {"codDiagnosticoRelacionado": "K359"}, {"codDiagnosticoRelacionado": "K358"}),
+            ("RVC086", "medicamentos", line, {"codDiagnosticoRelacionado": "K359"}, {"codDiagnosticoRelacionado": "K358"}),
+            ("RVC087", "consultas", visit, {"codDiagnosticoRelacionado1": "I10X", "codDiagnosticoRelacionado3": "I10X"},
+             {"codDiagnosticoRelacionado1": "I10X", "codDiagnosticoRelacionado3": "E119"}),
+            ("RVC094", "medicamentos", line, {"vrServicio": 1501}, {}),
+            ("RVC094", "medicamentos", line, {"cantidadMedicamento": 2}, {"cantidadMedicamento": 2, "tipoMedicamento": "03"}),
+            ("RVC094", "medicamentos", line, {"vrUnitMedicamento": 1}, {"vrServicio": 0}),
+            ("RVC066", "otrosServicios", other, {"nomTecnologiaSalud": None}, {"nomTecnologiaSalud": None, "tipoOS": "04"}),
+            ("RVC045", "recienNacidos", born, {"fechaNacimiento": far}, {}),
+            ("RVC046", "recienNacidos", born, {"fechaEgreso": "2026-06-10 09:29"}, {"fechaEgreso": "2026-06-10 09:30"}),
+            ("RVC043", "recienNacidos", born, {"fechaEgreso": far}, {}),
+            ("RVC080", "recienNacidos", born, {"fechaEgreso": before}, {}),
+            ("RVC057", "recienNacidos", born, {"edadGestacional": 19}, {"edadGestacional": 20}),
+            ("RVC057", "recienNacidos", born, {"edadGestacional": 47}, {"edadGestacional": 46}),
+            ("RVC097", "recienNacidos", born, {"numConsultasCPrenatal": 16}, {"numConsultasCPrenatal": 15}),
+            ("RVC040", "urgencias", stay, {"fechaEgreso": "2026-06-12 09:31"}, {"fechaEgreso": "2026-06-12 09:30"}),
+            ("RVC041", "hospitalizacion", stay, {"fechaEgreso": "2026-06-10 15:29"}, {"fechaEgreso": "2026-06-10 15:30"}),
+        ]
+        for section in ("urgencias", "hospitalizacion"):
+            cases += [
+                ("RVC038", section, stay, {"fechaInicioAtencion": far}, {}),
+                ("RVC039", section, stay, {"fechaEgreso": "2026-06-10 09:29"}, {}),
+                ("RVC043", section, stay, {"fechaEgreso": far}, {}),
+                ("RVC080", section, stay, {"fechaEgreso": before}, {}),
+                ("RVC081", section, stay, {"fechaInicioAtencion": before}, {}),
+                ("RVC088", section, stay, {"codDiagnosticoRelacionadoE3": "K359"}, {"codDiagnosticoRelacionadoE3": "K358"}),
+                ("RVC089", section, stay, {"codDiagnosticoRelacionadoE1": "I10X", "codDiagnosticoRelacionadoE2": "I10X"}, {"codDiagnosticoRelacionadoE1": "I10X"}),
+            ]
+        rules = json.loads((ROOT / "rules" / "res-948-2026-v004.json").read_text(encoding="utf-8"))
+        notices = {r[0] for rows in rules["cruces"].values() for r in rows if r[1] == "N"}
+        for rule, section, base, bad, good in cases:
+            with self.subTest(rule=rule, section=section, bad=bad):
+                found = [x for x in self.check({section: [{**base, **bad}]}).splitlines() if rule in x]
+                self.assertEqual(len(found), 1, found)
+                self.assertEqual(": aviso: " in found[0], rule in notices)
+                self.assertIn(f"{section}[0].", found[0])
+                self.assertNotIn(rule, self.check({section: [{**base, **good}]}))
+                self.assertNotIn(rule, self.check({section: [{**base, **bad}]}, *FIRST))
+        tested = {c[0] for c in cases} | {"RVC006", "RVC007", "RVG12", "RVG13"}
+        self.assertEqual({r[0] for rows in rules["cruces"].values() for r in rows}, tested)
+        self.assertEqual(set(rules["fuente_cruces"]), tested)
+        self.assertIn("fechaNacimiento: es posterior a la fecha y hora de hoy en Colombia (RVC006)",
+                      self.check({"consultas": [visit]}, fechaNacimiento="2999-01-01"))
+
+    def test_repeated_users_and_medicines(self):
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        a, b = d["usuarios"]
+        d["usuarios"] = [a, {**a, "consecutivo": 2, "servicios": b["servicios"]}]
+        self.assertIn("$.usuarios[1].numDocumentoIdentificacion: usuario repetido, con los mismos datos que $.usuarios[0] (RVG12)", self.errors(d))
+        d["usuarios"][1]["tipoUsuario"] = "04"
+        self.assertNotIn("RVG12", self.errors(d))
+        line = {"fechaDispensAdmon": "2026-06-10 09:30", "codTecnologiaSalud": "19900001-1"}
+        self.assertIn("medicamentos[1].codTecnologiaSalud: aviso: mismo codigo, fecha y hora que $.usuarios[0].servicios.medicamentos[0] (RVG13, notificacion)",
+                      self.check({"medicamentos": [line, line]}))
+        self.assertNotIn("RVG13", self.check({"medicamentos": [line, {**line, "fechaDispensAdmon": "2026-06-10 09:31"}]}))
+        self.assertNotIn("RVG13", self.check({"medicamentos": [{**line, "codTecnologiaSalud": None}] * 2}))
+
+    def test_cross_rules_do_not_crash_on_odd_values(self):
+        for value in (None, True, [], {}, "", "x", -1, 1.5, "2026-02-30 10:00", "\ud800"):
+            for section, names in {"consultas": ("fechaInicioAtencion", "codDiagnosticoPrincipal", "codDiagnosticoRelacionado1"),
+                                   "medicamentos": ("cantidadMedicamento", "vrUnitMedicamento", "vrServicio", "codTecnologiaSalud", "tipoMedicamento"),
+                                   "hospitalizacion": ("fechaEgreso", "codDiagnosticoRelacionadoE1"), "recienNacidos": ("edadGestacional", "fechaNacimiento"),
+                                   "otrosServicios": ("tipoOS", "nomTecnologiaSalud")}.items():
+                item = dict.fromkeys(names, value)
+                self.assertIn("error(es)", self.check({section: [item, item, value]}, fechaNacimiento=value))
 
     def test_unreadable_input(self):
         self.assertEqual(run("no-existe.json").returncode, 2)
@@ -240,7 +327,7 @@ class Validator(unittest.TestCase):
             self.assertIn("OK", self.check({"consultas": [self.consulta(codServicio=value)]}))
 
     def test_every_field_cites_the_norm(self):
-        for file in (ROOT / "rules").glob("*.json"):
+        for file in (ROOT / "rules").glob("res-*.json"):
             rules = json.loads(file.read_text(encoding="utf-8"))
             self.assertEqual(rules["version"], file.stem)
             cited = rules.get("fuente_campos", {})
@@ -593,6 +680,40 @@ class Validator(unittest.TestCase):
     def test_v004_newborn_document_number_is_not_checked(self):  # field N03: the table says number, the examples bring text
         for value in ("99999999999999", 99999999999999):
             self.assertNotIn("numDocumentoIdentificacion", self.check({"recienNacidos": [{"numDocumentoIdentificacion": value}]}))
+
+    def test_runs_without_its_docstring(self):  # uv puts its own lines before the program when it installs it
+        r = subprocess.run([sys.executable, "-OO", str(ROOT / "bin" / "rips-948-validator"), str(EX / "valido.sintetico.json")], capture_output=True, text=True)
+        self.assertEqual((r.returncode, r.stderr), (0, ""))
+
+    def test_v004_codes_must_be_in_the_official_tables(self):  # RVC096 and the "Informar dato segun tabla de referencia" fields
+        def out(**changes):
+            return self.check({"consultas": [self.consulta(**changes)]})
+        self.assertIn("OK", out())
+        for field, value, table in (("codConsulta", "999999", "CUPSRips"), ("codDiagnosticoPrincipal", "E999", "CIE10"),
+                                    ("codDiagnosticoRelacionado1", "E999", "CIE10"), ("codServicio", 999, "Servicios"),
+                                    ("modalidadGrupoServicioTecSal", "99", "ModalidadAtencion"),
+                                    ("finalidadTecnologiaSalud", "99", "RIPSFinalidadConsultaVersion2")):
+            self.assertIn(f"consultas[0].{field}: el codigo no esta en la tabla {table} de SISPRO", out(**{field: value}))
+        self.assertIn("consultas[0].tipoDocumentoIdentificacion: debe ser uno de CC, CE", out(tipoDocumentoIdentificacion="TI"))
+        for field, value in (("codSexo", "X"), ("tipoUsuario", "99"), ("tipoDocumentoIdentificacion", "ZZ"), ("codMunicipioResidencia", "99999")):
+            self.assertIn(f"usuarios[0].{field}: el codigo no esta en la tabla", self.check({"consultas": [self.consulta()]}, **{field: value}))
+        for value in ("01", "02", "SI", "NO"):  # the Ministry's own examples use both columns of LstSiNo
+            self.assertIn("OK", self.check({"consultas": [self.consulta()]}, incapacidad=value))
+        disabled = out(codConsulta="517100")  # still in the table, but switched off
+        self.assertIn("consultas[0].codConsulta: aviso: el codigo esta sin habilitar en la tabla CUPSRips", disabled)
+        self.assertIn("OK", disabled)
+        once = out(codConsulta="8902")  # a wrong size is one error, not two
+        self.assertEqual(once.count("codConsulta"), 1)
+        self.assertNotIn("SISPRO", self.check({"consultas": [self.consulta(codConsulta="999999")]}, *FIRST))
+
+    def test_v004_document_type_fits_the_age(self):  # RVC007, with the ages of field U04
+        def out(kind, born):
+            return self.check({"consultas": [self.consulta(fechaInicioAtencion="2026-06-10 09:30")]}, tipoDocumentoIdentificacion=kind, fechaNacimiento=born)
+        notice = "tipoDocumentoIdentificacion: aviso: no corresponde a la edad del usuario (RVC007, notificacion)"
+        for kind, born in (("CC", "2008-06-11"), ("TI", "2007-06-10"), ("TI", "2019-06-11"), ("RC", "2018-06-10")):
+            self.assertIn(notice, out(kind, born), (kind, born))
+        for kind, born in (("CC", "2008-06-10"), ("TI", "2007-06-11"), ("TI", "2019-06-10"), ("RC", "2018-06-11"), ("PA", "2023-01-01")):
+            self.assertNotIn(notice, out(kind, born), (kind, born))
 
 if __name__ == "__main__":
     unittest.main()
