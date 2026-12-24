@@ -2,6 +2,8 @@
 
 Command-line validator (Python 3.12, stdlib only) for the per-invoice **Colombian RIPS JSON** under Resolución 948 de 2026 (Ministerio de Salud y Protección Social). It checks the structure, the codes (CUPS, CIE-10 and the other SISPRO tables) and the rules that compare one value with another, before you send the file to the official validator, and tells you which field fails, with its JSON path. The file never leaves your computer.
 
+![A terminal: the validator lists the 7 errors of the invalid example, each with its field, and says OK to the valid one.](docs/demo.svg)
+
 The rules are those of **version 004 of Documento Técnico 1**, published by the Ministry on its [site](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) on 15 December 2026. **This changes the default:** it used to follow the first version (29 April 2026), the one attached to the resolution, which you now select with `--rules res-948-2026`. The last line of the output always says which rules were used.
 
 Spanish (main) README: [README.md](README.md)

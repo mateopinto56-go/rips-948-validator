@@ -2,6 +2,8 @@
 
 Validador de línea de comandos (Python 3.12, solo biblioteca estándar) para el **RIPS en JSON de una factura** según la Resolución 948 de 2026 del Ministerio de Salud y Protección Social de Colombia. Revisa la estructura, los códigos (CUPS, CIE-10 y las demás tablas de SISPRO) y las reglas que cruzan un dato con otro, antes de enviarla al validador oficial, y te dice qué campo falla y dónde. El archivo no sale de tu equipo.
 
+![Una terminal: el validador lista los 7 errores del ejemplo inválido, cada uno con su campo, y da OK al ejemplo válido.](docs/demo.svg)
+
 Las reglas son las de la **versión 004 del Documento Técnico 1**, que el Ministerio publicó en su [micrositio](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) el 15 de diciembre de 2026. **Esto cambia lo que hace por defecto:** antes usaba las de la primera versión (29 de abril de 2026), la que viene con la resolución; ahora hay que pedirlas con `--rules res-948-2026`. La última línea de la salida dice siempre con qué reglas se validó.
 
 English version: [README.en.md](README.en.md)
