@@ -103,6 +103,9 @@ Lo que cambia en este programa entre una y otra:
 
 - No es el validador oficial. Solo el Mecanismo Único de Validación del Ministerio genera el CUV.
 - Las tablas de SISPRO son una copia del 24 de diciembre de 2026. Si el Ministerio habilita un código después, aquí saldrá como error hasta actualizar la copia. No se buscan los códigos CIE-11, los de habilitación del prestador ni `codTecnologiaSalud`, que admite varias tablas (CUPS, MIPRES, IUM y CUM).
+- La norma solo dice que es rechazo en la tabla CUPS (RVC096). Para las demás tablas no dice si es rechazo o notificación; dejarlo en error es criterio de este programa.
+- RVC096 pide que el código CUPS exista «y sea válido». Uno que sigue en la tabla sin habilitar da aquí un aviso, no un error: también es criterio de este programa, y el validador oficial puede rechazarlo.
+- La descripción de `codProcedimiento` (P05) habla de códigos de MIPRES, pero RVC096 incluye ese campo. Por eso un código de MIPRES en `codProcedimiento` da error.
 - No compara nada con la factura electrónica XML.
 - De las reglas `RVG`/`RVC` solo cubre las nombradas arriba (`RVC095`, sin cruzarla con la cobertura) y, en parte, el tipo y el tamaño del dato (`RVG04`, `RVG05`). No aplica las demás ni suma valores.
 - No comprueba que el primer principio activo de una preparación magistral traiga su cantidad.
