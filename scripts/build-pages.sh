@@ -12,6 +12,6 @@ mkdir _site
 pandoc README.md --from=gfm-raw_html --to=html5 --standalone \
   --lua-filter=scripts/pages-links.lua --template=scripts/pages.html --metadata pagetitle="${source_url##*/}" \
   --output=_site/index.html
-# Controles del resultado: _site solo contiene index.html (archivo normal) y sin etiquetas activas.
+# Sin etiquetas activas en la salida.
 if grep -Eiq '<(script|iframe|object|embed)|<[a-z][^>]* on[a-z]+=' _site/index.html; then echo 'HTML activo en la salida'; exit 1; fi
 grep -q '<main>' _site/index.html
