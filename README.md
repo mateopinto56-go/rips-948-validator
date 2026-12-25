@@ -1,6 +1,6 @@
 # rips-948-validator
 
-Validador de línea de comandos (Python 3.12, solo biblioteca estándar) para el **RIPS en JSON de una factura** según la Resolución 948 de 2026 del Ministerio de Salud y Protección Social de Colombia. Revisa la estructura, los códigos CUPS, CIE-10 y los de otras tablas de SISPRO (no los de medicamentos, los del prestador ni los CIE-11) y las reglas que cruzan un dato con otro, antes de enviarla al validador oficial, y te dice qué campo falla y dónde. El archivo no sale de tu equipo.
+Validador de línea de comandos (Python 3.12 o más nuevo, solo biblioteca estándar; compruébalo con `python3 --version`) para el **RIPS en JSON de una factura** según la Resolución 948 de 2026 del Ministerio de Salud y Protección Social de Colombia. Revisa la estructura, los códigos CUPS de consultas y procedimientos, los CIE-10, los de otras tablas de SISPRO ([aquí dice cuáles](#qué-revisa)) y las reglas que cruzan un dato con otro, antes de enviarla al validador oficial, y te dice qué campo falla y dónde. El archivo no sale de tu equipo.
 
 ![Una terminal: el validador lista los 7 errores del ejemplo inválido, cada uno con su campo, y da OK al ejemplo válido.](docs/demo.svg)
 
@@ -70,7 +70,7 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 - Tamaño según la columna «Tamaño» del Documento Técnico 1 (por ejemplo `codConsulta` = 6, `codPrestador` = 12). En `cantidadOS` y `numConsultasCPrenatal` la tabla da un solo número (5 y 2) y aquí se toma como máximo, porque la propia norma usa valores más cortos.
 - Fecha `AAAA-MM-DD` (`fechaNacimiento` del usuario) y fecha-hora `AAAA-MM-DD HH:MM`, y que sean fechas reales.
 - `consecutivo`: inicia en 1 y sube de uno en uno, sin repetidos, en `usuarios` y en cada arreglo de servicios.
-- Con la 004, que los códigos de estos campos existan en su **tabla de SISPRO**: CUPS (RVC096, de rechazo), CIE-10, tipo de documento, tipo de usuario, sexo, país, municipio, zona, incapacidad, modalidad, grupo y servicio, finalidad, causa, vía de ingreso, destino al egreso, tipo de diagnóstico, de medicamento y de otros servicios, concepto de recaudo y tipo de nota. Un código que sigue en la tabla pero sin habilitar da un aviso. La copia de las tablas va en [`rules/tablas-sispro.json`](rules/tablas-sispro.json) con su fecha, que sale en los mensajes de los códigos que se buscan en ellas.
+- Con la 004, que los códigos de estos campos existan en su **tabla de SISPRO**: CUPS de consultas y procedimientos (RVC096, de rechazo), CIE-10, tipo de documento, tipo de usuario, sexo, país, municipio, zona, incapacidad, modalidad, grupo y servicio, finalidad, causa, vía de ingreso, destino al egreso, tipo de diagnóstico, de medicamento y de otros servicios, concepto de recaudo y tipo de nota. Un código que sigue en la tabla pero sin habilitar da un aviso. La copia de las tablas va en [`rules/tablas-sispro.json`](rules/tablas-sispro.json) con su fecha, que sale en los mensajes de los códigos que se buscan en ellas.
 - Con la 004, 23 reglas que comparan datos entre sí o con la fecha de hoy (`RVG12`, `RVG13`, `RVC006`, `RVC007`, `RVC013`, `RVC038` a `RVC041`, `RVC043`, `RVC045`, `RVC046`, `RVC057`, `RVC066`, `RVC079` a `RVC081`, `RVC086` a `RVC089`, `RVC094` y `RVC097`): atenciones antes de nacer o en el futuro, egresos antes del ingreso, diagnósticos repetidos, usuarios repetidos, documento que no corresponde a la edad y otras. Las que la norma trata como notificación salen como aviso. El número de la regla va en el mensaje.
 - Un nombre de sección desconocido dentro de `servicios` (por ejemplo, mal escrito) se informa como error.
 
@@ -110,12 +110,12 @@ Lo que cambia en este programa entre una y otra:
 ## Límites
 
 - No es el validador oficial. Solo el Mecanismo Único de Validación del Ministerio genera el CUV.
-- Las tablas de SISPRO son una copia del 24 de diciembre de 2026. Si el Ministerio habilita un código después, aquí saldrá como error hasta actualizar la copia. No se buscan los códigos CIE-11, los de habilitación del prestador ni `codTecnologiaSalud`, que admite varias tablas (CUPS, MIPRES, IUM y CUM).
-- La norma solo dice que es rechazo en la tabla CUPS (RVC096). Para las demás tablas no dice si es rechazo o notificación; dejarlo en error es criterio de este programa.
-- RVC096 pide que el código CUPS exista «y sea válido». Uno que sigue en la tabla sin habilitar da aquí un aviso, no un error: también es criterio de este programa, y el validador oficial puede rechazarlo.
-- La descripción de `codProcedimiento` (P05) habla de códigos de MIPRES, pero RVC096 incluye ese campo. Por eso un código de MIPRES en `codProcedimiento` da error.
+- Las tablas de SISPRO son una copia del 24 de diciembre de 2026. Si el Ministerio habilita un código después, aquí saldrá como error hasta actualizar la copia. Solo se buscan los campos nombrados en «Qué revisa». No se buscan, por ejemplo, los CIE-11, `codPrestador`, `codTecnologiaSalud`, `unidadMedida`, `formaFarmaceutica` ni `unidadMinDispensa`.
+- Un código que no está en su tabla da error. Que lo sea en las tablas que no son CUPS es criterio de este programa.
+- Un código CUPS que sigue en la tabla sin habilitar da un aviso; el validador oficial puede rechazarlo.
+- Un código de MIPRES en `codProcedimiento` da error, porque ese campo se busca en la tabla CUPS.
 - No compara nada con la factura electrónica XML.
-- De las reglas `RVG`/`RVC` solo cubre las nombradas arriba (`RVC095`, sin cruzarla con la cobertura) y, en parte, el tipo y el tamaño del dato (`RVG04`, `RVG05`). No aplica las demás ni suma valores.
+- De las reglas `RVG`/`RVC` solo cubre las nombradas arriba (`RVC095`, sin cruzarla con la cobertura, y `RVC096`, solo en consultas y procedimientos) y, en parte, el tipo y el tamaño del dato (`RVG04`, `RVG05`). No aplica las demás ni suma valores.
 - No comprueba que el primer principio activo de una preparación magistral traiga su cantidad.
 - No comprueba que la causa de muerte venga informada cuando el paciente falleció.
 - De los 192 campos de la 004 revisa 191. Falta `numDocumentoIdentificacion` del recién nacido (N03): la tabla dice que es un número (pág. 82; las páginas son las del visor, porque el PDF no las numera), pero los ejemplos del mismo PDF (págs. 89, 122 y 127) y del Ministerio lo traen entre comillas. El programa no dice nada de este campo, venga escrito como venga.
