@@ -209,7 +209,7 @@ class Validator(unittest.TestCase):
 
     def errors(self, d, *a):
         r = run_text(json.dumps(d), *a)
-        self.assertIn(r.returncode, (0, 1), r.stderr)
+        self.assertEqual((r.stderr, r.returncode in (0, 1)), ("", True))
         return r.stdout
 
     def consulta(self, **changes):
@@ -475,7 +475,7 @@ class Validator(unittest.TestCase):
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
         d["usuarios"] = [{**d["usuarios"][0], "servicios": {section: [record(**{name: "@"})]}}]
         r = run_text(json.dumps(d).replace('"@"', text), *a)
-        self.assertIn(r.returncode, (0, 1), r.stderr)
+        self.assertEqual((r.stderr, r.returncode in (0, 1)), ("", True))
         return r.stdout
 
     def test_numbers_take_no_decimals(self):  # section 1.5: 1,105.13 "No es posible" in 0-11 and 1-11
