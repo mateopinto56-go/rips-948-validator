@@ -4,7 +4,7 @@ Validador de línea de comandos (Python 3.12, solo biblioteca estándar) para el
 
 ![Una terminal: el validador lista los 7 errores del ejemplo inválido, cada uno con su campo, y da OK al ejemplo válido.](docs/demo.svg)
 
-Las reglas son las de la **versión 004 del Documento Técnico 1**, que el Ministerio publicó en su [micrositio](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) el 15 de diciembre de 2026. **Esto cambia lo que hace por defecto:** antes usaba las de la primera versión (29 de abril de 2026), la que viene con la resolución; ahora hay que pedirlas con `--rules res-948-2026`. La última línea de la salida dice siempre con qué reglas se validó.
+Las reglas son las de la **versión 004 del Documento Técnico 1**, que el Ministerio publicó en su [micrositio](https://www.sispro.gov.co/central-financiamiento/Pages/facturacion-electronica.aspx) el 15 de diciembre de 2026. **Esto cambia lo que hace por defecto:** antes usaba las de la primera versión (29 de abril de 2026), la que viene con la resolución; ahora hay que pedirlas con `--rules res-948-2026`. Si el archivo se pudo leer, la última línea de la salida dice con qué reglas se validó; con `--json` lo dice el campo `rules`.
 
 English version: [README.en.md](README.en.md)
 
@@ -23,6 +23,14 @@ $.usuarios[0].fechaNacimiento: formato invalido, se espera AAAA-MM-DD
 $.usuarios[0].servicios.consultas[0].codPrestador: campo obligatorio ausente
 $.usuarios[0].servicios.consultas[0].codConsulta: tamano 4 fuera de lo permitido (6)
 7 error(es) [res-948-2026-v004]
+```
+
+`$` es el archivo y se cuenta desde 0: `usuarios[0]` es el primer usuario del archivo, que suele llevar `consecutivo` 1.
+
+Con tu archivo:
+
+```bash
+python3 bin/rips-948-validator /ruta/a/tu-factura.json
 ```
 
 Con [uv](https://docs.astral.sh/uv/) no hace falta clonar nada. Una sola orden, con tu archivo:
@@ -62,7 +70,7 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 - Tamaño según la columna «Tamaño» del Documento Técnico 1 (por ejemplo `codConsulta` = 6, `codPrestador` = 12). En `cantidadOS` y `numConsultasCPrenatal` la tabla da un solo número (5 y 2) y aquí se toma como máximo, porque la propia norma usa valores más cortos.
 - Fecha `AAAA-MM-DD` (`fechaNacimiento` del usuario) y fecha-hora `AAAA-MM-DD HH:MM`, y que sean fechas reales.
 - `consecutivo`: inicia en 1 y sube de uno en uno, sin repetidos, en `usuarios` y en cada arreglo de servicios.
-- Con la 004, que los códigos de estos campos existan en su **tabla de SISPRO**: CUPS (RVC096, de rechazo), CIE-10, tipo de documento, tipo de usuario, sexo, país, municipio, zona, incapacidad, modalidad, grupo y servicio, finalidad, causa, vía de ingreso, destino al egreso, tipo de diagnóstico, de medicamento y de otros servicios, concepto de recaudo y tipo de nota. Un código que sigue en la tabla pero sin habilitar da un aviso. La copia de las tablas va en [`rules/tablas-sispro.json`](rules/tablas-sispro.json) con su fecha, que sale en cada mensaje.
+- Con la 004, que los códigos de estos campos existan en su **tabla de SISPRO**: CUPS (RVC096, de rechazo), CIE-10, tipo de documento, tipo de usuario, sexo, país, municipio, zona, incapacidad, modalidad, grupo y servicio, finalidad, causa, vía de ingreso, destino al egreso, tipo de diagnóstico, de medicamento y de otros servicios, concepto de recaudo y tipo de nota. Un código que sigue en la tabla pero sin habilitar da un aviso. La copia de las tablas va en [`rules/tablas-sispro.json`](rules/tablas-sispro.json) con su fecha, que sale en los mensajes de los códigos que se buscan en ellas.
 - Con la 004, 23 reglas que comparan datos entre sí o con la fecha de hoy (`RVG12`, `RVG13`, `RVC006`, `RVC007`, `RVC013`, `RVC038` a `RVC041`, `RVC043`, `RVC045`, `RVC046`, `RVC057`, `RVC066`, `RVC079` a `RVC081`, `RVC086` a `RVC089`, `RVC094` y `RVC097`): atenciones antes de nacer o en el futuro, egresos antes del ingreso, diagnósticos repetidos, usuarios repetidos, documento que no corresponde a la edad y otras. Las que la norma trata como notificación salen como aviso. El número de la regla va en el mensaje.
 - Un nombre de sección desconocido dentro de `servicios` (por ejemplo, mal escrito) se informa como error.
 
