@@ -105,7 +105,8 @@ class Validator(unittest.TestCase):
                 ("RVC089", section, stay, {"codDiagnosticoRelacionadoE1": "I10X", "codDiagnosticoRelacionadoE2": "I10X"}, {"codDiagnosticoRelacionadoE1": "I10X"}),
             ]
         rules = json.loads((ROOT / "rules" / "res-948-2026-v004.json").read_text(encoding="utf-8"))
-        notices = {r[0] for rows in rules["cruces"].values() for r in rows if r[1] == "N"}
+        notices = {"RVC007", "RVC040", "RVC041", "RVC094", "RVC097", "RVG13"}  # from the PDF, not from the rules file: a changed level must fail
+        self.assertEqual({r[0] for rows in rules["cruces"].values() for r in rows if r[1] == "N"}, notices)
         for rule, section, base, bad, good in cases:
             with self.subTest(rule=rule, section=section, bad=bad):
                 found = [x for x in self.check({section: [{**base, **bad}]}).splitlines() if rule in x]
