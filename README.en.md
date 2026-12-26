@@ -94,4 +94,4 @@ bash tests/run.sh
 
 ## Want it set up in your practice?
 
-If you invoice as a private physician in Colombia and want the electronic prescription and the RIPS ready without fighting the JSON, we install it for you: [open a request](https://github.com/mateopinto56-go/rips-948-validator/issues/new?labels=instalacion&title=Quiero%20instalarlo&utm_source=github&utm_campaign=rips-948-validator).
+If you invoice as a private physician in Colombia and want the electronic prescription and the RIPS ready without fighting the JSON, we install it for you: [open a request](https://github.com/mateopinto56-go/rips-948-validator/issues/new?labels=instalacion&title=Quiero%20instalarlo&utm_source=github&utm_campaign=rips-948-validator). Requests are public: do not include patient data or attach a real RIPS.

@@ -134,4 +134,4 @@ bash tests/run.sh
 ```
 
 ## ¿Lo quieres montado en tu consultorio?
-Si facturas como médico particular y quieres la receta electrónica y el RIPS listos sin pelear con el JSON, te lo instalamos: [abre una solicitud](https://github.com/mateopinto56-go/rips-948-validator/issues/new?labels=instalacion&title=Quiero%20instalarlo&utm_source=github&utm_campaign=rips-948-validator).
+Si facturas como médico particular y quieres la receta electrónica y el RIPS listos sin pelear con el JSON, te lo instalamos: [abre una solicitud](https://github.com/mateopinto56-go/rips-948-validator/issues/new?labels=instalacion&title=Quiero%20instalarlo&utm_source=github&utm_campaign=rips-948-validator). Las solicitudes son públicas: no incluyas datos de pacientes ni adjuntes un RIPS real.
