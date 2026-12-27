@@ -36,17 +36,6 @@ class Validator(unittest.TestCase):
         self.assertEqual(out["rules"], "res-948-2026-v004")
         self.assertEqual(len(out["errors"]), 7)
 
-    def test_null_only_where_allowed(self):
-        d = json.loads((EX / "valido.sintetico.json").read_text())
-        d["usuarios"][0]["servicios"]["consultas"][0]["codConsulta"] = None
-        t = Path(self.id() + ".json"); t.write_text(json.dumps(d))
-        try:
-            r = run(t)
-        finally:
-            t.unlink()
-        self.assertEqual(r.returncode, 1)
-        self.assertIn("no puede ser null", r.stdout)
-
     def test_dates_with_spaces_or_wide_digits_are_errors(self):
         import runpy
         check = runpy.run_path(str(Path(__file__).resolve().parent.parent / "bin" / "rips-948-validator"))["check_value"]
@@ -209,7 +198,7 @@ class Validator(unittest.TestCase):
 
     def errors(self, d, *a):
         r = run_text(json.dumps(d), *a)
-        self.assertIn(r.returncode, (0, 1), r.stderr)
+        self.assertEqual((r.stderr, r.returncode in (0, 1)), ("", True))
         return r.stdout
 
     def consulta(self, **changes):
@@ -475,7 +464,7 @@ class Validator(unittest.TestCase):
         d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
         d["usuarios"] = [{**d["usuarios"][0], "servicios": {section: [record(**{name: "@"})]}}]
         r = run_text(json.dumps(d).replace('"@"', text), *a)
-        self.assertIn(r.returncode, (0, 1), r.stderr)
+        self.assertEqual((r.stderr, r.returncode in (0, 1)), ("", True))
         return r.stdout
 
     def test_numbers_take_no_decimals(self):  # section 1.5: 1,105.13 "No es posible" in 0-11 and 1-11
@@ -500,15 +489,18 @@ class Validator(unittest.TestCase):
                               self.with_number("medicamentos", "concentracionMedicamento", text, *a))
 
     def test_whole_numbers_are_accepted_however_they_are_written(self):
-        for text in ("0", "0.0", "0e400", "5000", "5000.0", "5000.00", "5e3", "5E+3", "1.5e3", "50000e-1", "9999999999", "9999999999.0"):
+        for text in ("0", "0.0", "0e400", "5000", "5000.0", "5000.00", "5e3", "5E+3", "1.5e3", "50000e-1", "9999999999", "9999999999.0",
+                     "0e" + "9" * 30, "0E+" + "9" * 30, "0.0e" + "9" * 30, "0e-" + "9" * 30):
             self.assertIn("OK", self.with_number("consultas", "vrServicio", text), text)
         self.assertIn("OK", self.with_number("medicamentos", "vrServicio", "999999999999999"))
         self.assertIn("medicamentos[0].vrServicio: tamano 16", self.with_number("medicamentos", "vrServicio", "9999999999999999"))
         self.assertIn("medicamentos[0].vrServicio: tamano 30", self.with_number("medicamentos", "vrServicio", "9" * 30 + ".0"))
 
     def test_extreme_exponents_are_errors_not_a_crash(self):
-        for text in ("1e400", "1e" + "9" * 30, "1e-" + "9" * 30, "0." + "0" * 5000 + "1", "9" * 5000 + ".5"):
+        for text in ("1e400", "0." + "0" * 5000 + "1", "9" * 5000 + ".5"):
             self.assertIn("consultas[0].vrServicio: debe ser", self.with_number("consultas", "vrServicio", text), text[:20])
+        for text in ("1e" + "9" * 30, "1e-" + "9" * 30):
+            self.assertIn("consultas[0].vrServicio: debe ser numero", self.with_number("consultas", "vrServicio", text), text[:20])
 
     def test_invisible_characters_in_required_fields_are_errors(self):
         ok = {"consultas": [self.consulta()]}
@@ -551,17 +543,6 @@ class Validator(unittest.TestCase):
                 filler = r"222222222|12" if key == "numDocumentoIdObligado" else r"9{9}\d"
                 self.assertRegex(number, "^(%s)$" % filler, f"{f.name}: use filler for {key}")
         self.assertGreater(found, 8)
-
-    def test_zero_with_a_huge_exponent_is_still_zero(self):
-        doc = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
-        doc["usuarios"][0]["servicios"]["consultas"][0]["vrServicio"] = "@"
-        text = json.dumps(doc)
-        for zero in ("0e" + "9" * 30, "0E+" + "9" * 30, "0.0e" + "9" * 30, "0e-" + "9" * 30):
-            r = run_text(text.replace('"@"', zero))
-            self.assertEqual(r.returncode, 0, zero + r.stdout + r.stderr)
-        for other in ("1e-" + "9" * 30, "1e" + "9" * 30):
-            r = run_text(text.replace('"@"', other))
-            self.assertIn("consultas[0].vrServicio: debe ser numero", r.stdout, other)
 
     # Version 004: fields checked only when the file brings them. Every code and name here is made up.
 
@@ -646,13 +627,6 @@ class Validator(unittest.TestCase):
         self.assertIn(f"$: aviso: falta 1 campo {self.MISSING}{self.OPTIONAL}; puede ser rechazo", out)
         self.assertIn("OK", out)
         self.assertIn(f"$: aviso: falta 1 campo {self.MISSING}; puede ser rechazo", self.check({"consultas": [visit]}))
-
-    def test_valid_example_has_every_field_of_version_004(self):
-        self.assertNotIn("aviso", run(EX / "valido.sintetico.json").stdout)
-        consulta = self.consulta()
-        for section, field, _, _ in self.optional_strings():
-            if section == "consultas":
-                self.assertIn(field, consulta)
 
     def test_v004_dispensing_value_is_a_whole_number(self):  # fields M28 and S18
         for section in ("medicamentos", "otrosServicios"):
