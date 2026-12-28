@@ -315,6 +315,9 @@ class Validator(unittest.TestCase):
             self.assertIn("procedimientos[0].codServicio: ", self.check({"procedimientos": [{"codServicio": value}]}))
         for value in (328, 1101):
             self.assertIn("OK", self.check({"consultas": [self.consulta(codServicio=value)]}))
+        for text in ("328.0", "32800e-2", "1.101e3"):
+            self.assertIn("OK", self.with_number("consultas", "codServicio", text), text)
+        self.assertIn("consultas[0].codServicio: debe ser un numero entero", self.with_number("consultas", "codServicio", "328.5"))
 
     def test_every_field_cites_the_norm(self):
         for file in (ROOT / "rules").glob("res-*.json"):
@@ -495,6 +498,26 @@ class Validator(unittest.TestCase):
         self.assertIn("OK", self.with_number("medicamentos", "vrServicio", "999999999999999"))
         self.assertIn("medicamentos[0].vrServicio: tamano 16", self.with_number("medicamentos", "vrServicio", "9999999999999999"))
         self.assertIn("medicamentos[0].vrServicio: tamano 30", self.with_number("medicamentos", "vrServicio", "9" * 30 + ".0"))
+
+    def test_rules_that_compare_numbers_read_them_however_they_are_written(self):
+        """RVC057, RVC094 and RVC097 skipped 5000.0 and 5e3. All data is invented."""
+        def found(section, item):  # numbers go in as text, so that they reach the file as written
+            d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+            d["usuarios"] = [{**d["usuarios"][0], "servicios": {section: [{k: f"@{v}@" for k, v in item.items()}]}}]
+            out = run_text(json.dumps(d).replace('"@', "").replace('@"', "")).stdout
+            return {r for r in ("RVC057", "RVC094", "RVC097") if r in out}
+        for bad in ("50", "50.0", "50.00", "5e1", "5E+1", "500e-1"):
+            self.assertEqual(found("recienNacidos", {"edadGestacional": bad, "numConsultasCPrenatal": bad}), {"RVC057", "RVC097"}, bad)
+            line = {"vrServicio": bad, "cantidadMedicamento": 2, "vrUnitMedicamento": 3}
+            self.assertEqual(found("medicamentos", line), {"RVC094"}, bad)
+            self.assertEqual(found("medicamentos", {**line, "vrUnitMedicamento": "25.0"}), set(), bad)
+            for name in ("cantidadMedicamento", "vrUnitMedicamento"):
+                self.assertEqual(found("medicamentos", {"vrServicio": 50, "cantidadMedicamento": 3, "vrUnitMedicamento": 3, name: bad}), {"RVC094"}, bad)
+        for zero in ("0", "-0", "0.0", "-0.0", "0e400", "0E+99999"):
+            self.assertEqual(found("recienNacidos", {"edadGestacional": zero, "numConsultasCPrenatal": zero}), {"RVC057"}, zero)
+        self.assertEqual(found("recienNacidos", {"edadGestacional": "40.0", "numConsultasCPrenatal": "1e1"}), set())
+        for other in ("true", "50.5", "1e400"):  # not a whole number: its own error, and no comparison
+            self.assertEqual(found("recienNacidos", {"edadGestacional": other}), set(), other)
 
     def test_extreme_exponents_are_errors_not_a_crash(self):
         for text in ("1e400", "0." + "0" * 5000 + "1", "9" * 5000 + ".5"):

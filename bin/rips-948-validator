@@ -168,9 +168,11 @@ def table_checks(doc, rules, failed):
             if isinstance(table, list):
                 if v not in table:
                     errors.append((where, f"debe ser uno de {', '.join(table)}"))
-            elif str(v) not in codes[table]["si"]:
+                continue
+            code = str(int(v) if isinstance(v, Decimal) and v == int(v) else v)  # 328.0 is 328
+            if code not in codes[table]["si"]:
                 copy = f"la tabla {table} de SISPRO (copia del {rules['codigos']['fecha']})"
-                if str(v) in codes[table].get("no", ()):
+                if code in codes[table].get("no", ()):
                     warnings.append((where, f"el codigo esta sin habilitar en {copy}; puede ser rechazo"))
                 else:
                     errors.append((where, f"el codigo no esta en {copy}"))
@@ -186,7 +188,8 @@ def table_checks(doc, rules, failed):
 def cross_check(item, kind, args, born, now):
     """Return (field, message) for each cross rule of rules["cruces"] that item breaks. Values with an error of their own are skipped."""
     at = {a: moment(item.get(a)) for a in args if isinstance(a, str)}
-    whole = {a: item[a] for a in args if isinstance(a, str) and type(item.get(a)) is int}
+    whole = {a: item[a] for a in args if isinstance(a, str) and type(item.get(a)) in (int, Decimal)}
+    whole = {a: int(n) for a, n in whole.items() if n == int(n)}  # 5000.0 and 5e3 are 5000
     first = args[0]
     if kind == "no_futura" and at[first] and at[first] > now:
         yield first, "es posterior a la fecha y hora de hoy en Colombia"
