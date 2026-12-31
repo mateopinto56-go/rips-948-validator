@@ -175,6 +175,18 @@ class Validator(unittest.TestCase):
             u["servicios"] = {"medicamentos": [item]}
         self.assertIn("$.usuarios[1].servicios.medicamentos[0].valorPagoModerador: debe ser 1 o mas", self.errors(d))  # nor does another person pay
 
+    def test_v004_eleven_purposes_take_no_payment(self):  # RVC084 names eleven of the 34
+        codes = [f"{c}" for c in range(11, 45)]
+        out = self.check({"consultas": [{"finalidadTecnologiaSalud": c, "conceptoRecaudo": "02", "valorPagoModerador": 5000} for c in codes]})
+        said = [c for i, c in enumerate(codes) if f"consultas[{i}].conceptoRecaudo: debe ser 05, no aplica" in out]
+        self.assertEqual(said, ["11", "12", "14", "19", "20", "21", "22", "23", "24", "25", "27"])
+
+    def test_v004_an_empty_payment_field_is_reported_once(self):
+        for field, value in (("valorPagoModerador", None), ("numFEVPagoModerador", ""), ("numFEVPagoModerador", None)):
+            out = self.check({"consultas": [self.consulta(**{field: value})]})
+            self.assertEqual(out.count(f"{field}: "), int((field, value) != ("numFEVPagoModerador", None)), out)
+            self.assertNotIn("conceptoRecaudo es 05", out)
+
     def test_v004_advance_payment_is_a_notice(self):  # RVC092
         said = "conceptoRecaudo: aviso: 04, anticipo, va solo en la factura electronica y no en el RIPS (RVC092, notificacion)"
         visit = {"consultas": [self.consulta(conceptoRecaudo="04", valorPagoModerador=5000)]}
