@@ -60,7 +60,7 @@ $.usuarios[0].servicios.urgencias[0].fechaInicioAtencion: tamano 15 fuera de lo 
 
 ## What the patient paid
 
-Four fields have to agree: the purpose of the visit, the payment concept, the value and the invoice of the payment. A family planning visit (`19`) with a "cuota moderadora" (`02`) gives:
+Four fields have to agree: the purpose of the visit, the payment concept, the value and the invoice of the payment. The program compares them with version 004 of the rules, the default. A family planning visit (`19`) with a "cuota moderadora" (`02`) gives:
 
 ```
 $.usuarios[0].servicios.consultas[0].conceptoRecaudo: debe ser 05, no aplica, con valorPagoModerador en 0: la finalidad informada no lleva pago del usuario (RVC084)
@@ -96,7 +96,7 @@ $.usuarios[0].servicios.consultas[0].conceptoRecaudo: debe ser 05, no aplica, co
 - With version 004 the codes in these fields must also exist in their **SISPRO table**: CUPS in consultations and procedures (RVC096, a rejection), CIE-10, document type, user type, sex, country, municipality, area, sick leave, modality, service group and service, purpose, cause, way of admission, discharge destination, type of diagnosis, of medicine and of other services, payment concept and note type.
 - The table must also accept the code **in that service**. Of the 34 purposes, 17 exist but are not valid in a consultation: `14`, `26` and `28` to `42`, such as `32`, promotion of healthy eating. In procedures `21` is not valid; in emergencies and hospital stays, causes `40` and `41`; in hospital stays, ways of admission `01` and `04`. The message lists the valid ones.
 - A code that is still in the table but switched off gives a warning.
-- The copy of the tables is [`rules/tablas-sispro.json`](rules/tablas-sispro.json); its date appears in the messages about codes that are looked up in them.
+- The copy of the tables is [`rules/tablas-sispro.json`](rules/tablas-sispro.json); its date appears in the message when a code is not in its table or is switched off.
 - Version 004 also gets 28 rules that compare values with each other or with today's date (RVG12, RVG13, RVC006, RVC007, RVC013, RVC038 to RVC043, RVC045, RVC046, RVC050, RVC057, RVC060, RVC061, RVC066, RVC079 to RVC081, RVC084, RVC086 to RVC089, RVC094 and RVC097): care before birth or in the future, discharge before admission, repeated diagnoses or users, a document type that does not fit the age, no cause of death when the patient died (RVC042), a device, supply or complementary service without the person who ordered it (RVC050), and others. The ones the norm treats as notifications are warnings.
 - Each message carries the number of its rule.
 

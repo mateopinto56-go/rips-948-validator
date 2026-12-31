@@ -62,7 +62,7 @@ $.usuarios[0].servicios.urgencias[0].fechaInicioAtencion: tamano 15 fuera de lo 
 
 ## Lo que pagó el usuario
 
-Cuatro campos tienen que decir lo mismo: la finalidad, el concepto de recaudo, el valor y la factura del pago. Una consulta de planificación familiar (`19`) con cuota moderadora (`02`) da:
+Cuatro campos tienen que decir lo mismo: la finalidad, el concepto de recaudo, el valor y la factura del pago. El programa los compara con la versión 004 de las reglas, la de por defecto. Una consulta de planificación familiar (`19`) con cuota moderadora (`02`) da:
 
 ```
 $.usuarios[0].servicios.consultas[0].conceptoRecaudo: debe ser 05, no aplica, con valorPagoModerador en 0: la finalidad informada no lleva pago del usuario (RVC084)
@@ -97,7 +97,7 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 - Con la 004, que los códigos de estos campos existan en su **tabla de SISPRO**: CUPS de consultas y procedimientos (RVC096, de rechazo), CIE-10, tipo de documento, tipo de usuario, sexo, país, municipio, zona, incapacidad, modalidad, grupo y servicio, finalidad, causa, vía de ingreso, destino al egreso, tipo de diagnóstico, de medicamento y de otros servicios, concepto de recaudo y tipo de nota.
 - Que la tabla admita el código **en ese servicio**. De las 34 finalidades, 17 existen pero no valen en una consulta: `14`, `26` y de la `28` a la `42`, como `32`, promoción de la alimentación saludable. En procedimientos no vale la `21`; en urgencias y hospitalización, las causas `40` y `41`; en hospitalización, las vías de ingreso `01` y `04`. El mensaje dice cuáles valen.
 - Un código que sigue en la tabla pero sin habilitar da un aviso.
-- La copia de las tablas va en [`rules/tablas-sispro.json`](rules/tablas-sispro.json) con su fecha, que sale en los mensajes de los códigos que se buscan en ellas.
+- La copia de las tablas va en [`rules/tablas-sispro.json`](rules/tablas-sispro.json) con su fecha, que sale en el mensaje cuando un código no está en su tabla o está sin habilitar.
 - Con la 004, 28 reglas que comparan datos entre sí o con la fecha de hoy (`RVG12`, `RVG13`, `RVC006`, `RVC007`, `RVC013`, `RVC038` a `RVC043`, `RVC045`, `RVC046`, `RVC050`, `RVC057`, `RVC060`, `RVC061`, `RVC066`, `RVC079` a `RVC081`, `RVC084`, `RVC086` a `RVC089`, `RVC094` y `RVC097`): atenciones antes de nacer o en el futuro, egresos antes del ingreso, diagnósticos repetidos, usuarios repetidos, documento que no corresponde a la edad, causa de muerte sin informar cuando el paciente falleció (RVC042), dispositivo, insumo o servicio complementario sin la persona que lo ordenó (RVC050), y otras. Las que la norma trata como notificación salen como aviso. El número de la regla va en el mensaje.
 - Un nombre de sección desconocido dentro de `servicios` (por ejemplo, mal escrito) se informa como error.
 
