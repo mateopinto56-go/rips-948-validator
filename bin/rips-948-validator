@@ -331,13 +331,18 @@ def main(argv=None):
     name = a.rules
     try:
         rules = json.loads((RULES_DIR / f"{name}.json").read_text(encoding="utf-8"))
-        for key in ("version", "raiz", "usuarios", "servicios"):
+        for key in ("version", "raiz", "usuarios", "obligatorio_si", "null_si_no") + (("avisos", "cruces", "tablas") if name != "res-948-2026" else ()):
             rules[key]
-        if "tablas" in rules:
+        for section in SECTIONS:
+            rules["servicios"][section]
+        tables = {t for fields in rules.get("tablas", {}).values() for t in fields.values() if isinstance(t, str)}
+        if tables:
             name = "tablas-sispro"
             rules["codigos"] = json.loads((RULES_DIR / f"{name}.json").read_text(encoding="utf-8"))
-            rules["codigos"]["tablas"]
-    except (OSError, ValueError, LookupError, TypeError):  # the rules come with the program: only a damaged copy gets here
+            rules["codigos"]["fecha"]
+            for table in tables:
+                rules["codigos"]["tablas"][table]["si"]
+    except (OSError, ValueError, LookupError, TypeError, AttributeError):  # the rules come with the program: only a damaged copy gets here
         print(f"error: no se pueden usar las reglas {a.rules}: {name}.json falta, no se deja leer o esta incompleto; "
               "descarga el programa otra vez", file=sys.stderr)
         return 2

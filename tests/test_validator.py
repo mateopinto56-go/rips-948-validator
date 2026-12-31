@@ -171,6 +171,28 @@ class Validator(unittest.TestCase):
                     else:
                         self.assertEqual(r.stderr, f"error: no se pueden usar las reglas {default}: {name}.json falta, no se deja leer o esta incompleto; descarga el programa otra vez\n")
 
+    def test_rules_without_one_of_their_parts(self):
+        """Without a part, a wrong code could pass as right: the program stops. Only what documents the rules can be missing."""
+        notes = {"fuente", "formato", "fuente_campos", "fuente_cruces"}
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("bin", "rules"):
+                shutil.copytree(ROOT / name, Path(d) / name)
+            for name, inner, rules in (("res-948-2026-v004", "servicios", "res-948-2026-v004"), ("res-948-2026", "servicios", "res-948-2026"), ("tablas-sispro", "tablas", "res-948-2026-v004")):
+                path = Path(d) / "rules" / f"{name}.json"
+                whole = path.read_text(encoding="utf-8")
+                parts = [(k,) for k in json.loads(whole)] + [(inner, k) for k in list(json.loads(whole)[inner])[-2:]]
+                for part in parts:
+                    broken = json.loads(whole)
+                    del (broken if len(part) == 1 else broken[inner])[part[-1]]
+                    path.write_text(json.dumps(broken), encoding="utf-8")
+                    r = subprocess.run([sys.executable, Path(d) / "bin" / "rips-948-validator", EX / "valido.sintetico.json", "--rules", rules], capture_output=True, text=True)
+                    with self.subTest(name=name, part=part):
+                        self.assertNotIn("Traceback", r.stderr)
+                        if part[0] not in notes:
+                            self.assertEqual((r.returncode, r.stdout), (2, ""))
+                            self.assertIn(f"{name}.json falta, no se deja leer o esta incompleto", r.stderr)
+                path.write_text(whole, encoding="utf-8")
+
     def test_deeply_nested_json_is_unreadable_not_a_crash(self):
         for text in ("[" * 200000, "[" * 200000 + "]" * 200000, '{"a":' * 200000):
             r = run_text(text)
