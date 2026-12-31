@@ -12,7 +12,10 @@ mkdir _site
 pandoc README.md --from=gfm-raw_html --to=html5 --standalone \
   --lua-filter=scripts/pages-links.lua --template=scripts/pages.html --metadata pagetitle="rips-948-validator: validador de RIPS en JSON" \
   --metadata canonical="https://mateopinto56-go.github.io/${source_url##*/}/" --metadata description="Valida el RIPS en JSON de Colombia según la Resolución 948 de 2026, en tu equipo y antes de enviarlo al validador oficial. Python, sin dependencias." \
+  --metadata image="$(curl -fsSL --max-time 20 "$source_url" | sed -n 's/.*<meta property="og:image" content="\([^"]*\)".*/\1/p' | head -1)" \
   --output=_site/index.html
+# Las órdenes largas se desplazan de lado: también con el teclado.
+perl -pi -e 's/<pre(?=[\s>])/<pre tabindex="0"/g' _site/index.html
 # Sin etiquetas activas en la salida.
 if grep -Eiq '<(script|iframe|object|embed)|<[a-z][^>]* on[a-z]+=' _site/index.html; then echo 'HTML activo en la salida'; exit 1; fi
 grep -q '<main>' _site/index.html
