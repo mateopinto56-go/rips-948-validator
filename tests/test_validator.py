@@ -85,6 +85,27 @@ class Validator(unittest.TestCase):
             ("RVC041", "hospitalizacion", stay, {"fechaEgreso": "2026-06-10 15:29"}, {"fechaEgreso": "2026-06-10 15:30"}),
             ("RVC041", "hospitalizacion", stay, {"fechaEgreso": "2026-06-10 09:30"}, {"fechaEgreso": "2026-06-10 15:30"}),  # it ends when it starts
         ]
+        unpaid = {"conceptoRecaudo": "05", "valorPagoModerador": 0, "numFEVPagoModerador": None}
+        for section, base, value, invoice in (("consultas", visit, "RVC061", "campo C20"), ("procedimientos", act, "RVC061", "campo P19"),
+                                              ("medicamentos", line, "RVC061", "campo M22"), ("otrosServicios", other, "campo S14", "campo S15")):
+            base = {**base, **unpaid}
+            cases += [
+                (value, section, base, {"valorPagoModerador": 5000}, {"valorPagoModerador": 5000, "conceptoRecaudo": "02"}),
+                (invoice, section, base, {"numFEVPagoModerador": "SINT2"}, {"numFEVPagoModerador": "SINT2", "valorPagoModerador": 1, "conceptoRecaudo": "01"}),
+            ]
+            if section != "otrosServicios":  # RVC060 does not name S14
+                cases += [("RVC060", section, base, {"conceptoRecaudo": c}, {"conceptoRecaudo": c, "valorPagoModerador": 1}) for c in ("02", "03")]
+                cases.append(("RVC060", section, base, {"conceptoRecaudo": "02"}, {"conceptoRecaudo": "01"}))
+        for purpose in ("11", "12", "14", "19", "20", "21", "22", "23", "24", "25", "27"):  # the eleven that RVC084 names
+            cases.append(("RVC084", "consultas", visit, {"finalidadTecnologiaSalud": purpose, "conceptoRecaudo": "02", "valorPagoModerador": 5000},
+                          {"finalidadTecnologiaSalud": purpose}))
+        for section, base in (("urgencias", stay), ("hospitalizacion", stay), ("recienNacidos", born)):
+            for empty in (None, ""):
+                cases.append(("RVC042", section, {**base, "condicionDestinoUsuarioEgreso": "02"}, {"codDiagnosticoCausaMuerte": empty}, {"codDiagnosticoCausaMuerte": "K359"}))
+            cases.append(("RVC042", section, {**base, "codDiagnosticoCausaMuerte": None}, {"condicionDestinoUsuarioEgreso": "02"}, {"condicionDestinoUsuarioEgreso": "01"}))
+        for kind in ("01", "04"):
+            for field in ("tipoDocumentoIdentificacion", "numDocumentoIdentificacion"):
+                cases.append(("RVC050", "otrosServicios", other, {"tipoOS": kind, field: None}, {"tipoOS": "03", field: None}))
         for section in ("urgencias", "hospitalizacion"):
             cases += [
                 ("RVC038", section, stay, {"fechaInicioAtencion": far}, {}),
@@ -98,11 +119,14 @@ class Validator(unittest.TestCase):
         rules = json.loads((ROOT / "rules" / "res-948-2026-v004.json").read_text(encoding="utf-8"))
         notices = {"RVC007", "RVC040", "RVC041", "RVC094", "RVC097", "RVG13"}  # from the PDF, not from the rules file: a changed level must fail
         self.assertEqual({r[0] for rows in rules["cruces"].values() for r in rows if r[1] == "N"}, notices)
+        unsaid = {"campo C20", "campo P19", "campo M22", "campo S14", "campo S15"}  # the PDF asks for it without a rule, so without a level
+        self.assertEqual({r[0] for rows in rules["cruces"].values() for r in rows if r[1] == "A"}, unsaid)
         for rule, section, base, bad, good in cases:
             with self.subTest(rule=rule, section=section, bad=bad):
                 found = [x for x in self.check({section: [{**base, **bad}]}).splitlines() if rule in x]
                 self.assertEqual(len(found), 1, found)
-                self.assertEqual(": aviso: " in found[0], rule in notices)
+                self.assertEqual(": aviso: " in found[0], rule in notices | unsaid)
+                self.assertEqual("puede ser rechazo" in found[0], rule in unsaid)
                 self.assertIn(f"{section}[0].", found[0])
                 self.assertNotIn(rule, self.check({section: [{**base, **good}]}))
                 self.assertNotIn(rule, self.check({section: [{**base, **bad}]}, *FIRST))
@@ -125,10 +149,66 @@ class Validator(unittest.TestCase):
         self.assertNotIn("RVG13", self.check({"medicamentos": [line, {**line, "fechaDispensAdmon": "2026-06-10 09:31"}]}))
         self.assertNotIn("RVG13", self.check({"medicamentos": [{**line, "codTecnologiaSalud": None}] * 2}))
 
+    def test_v004_one_payment_for_an_order_of_several_items(self):
+        """RVC060 asks for a value, but the payment of an order goes in one of its items and the others carry 0 (fields P18, M21 and S14)."""
+        def out(kind=None, **services):
+            d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+            d["tipoNota"] = kind
+            d["usuarios"][0]["servicios"] = services
+            return [x.split(": ")[0] for x in self.errors(d).splitlines() if "RVC060" in x]
+        paid, zero = ({"conceptoRecaudo": "02", "valorPagoModerador": v} for v in (5000, 0))
+        path = "$.usuarios[0].servicios."
+        self.assertEqual(out(medicamentos=[zero, zero]), [f"{path}medicamentos[{i}].valorPagoModerador" for i in (0, 1)])
+        self.assertEqual(out(medicamentos=[zero, paid, zero]), [])
+        for section in ("procedimientos", "otrosServicios"):
+            self.assertEqual(out(medicamentos=[zero], **{section: [paid]}), [])
+        self.assertEqual(len(out(medicamentos=[zero, {**paid, "conceptoRecaudo": "03"}])), 1)  # another concept is another payment
+        self.assertEqual(out(consultas=[zero], medicamentos=[paid]), [f"{path}consultas[0].valorPagoModerador"])  # a visit has its own payment
+        self.assertEqual(out(consultas=[paid], medicamentos=[zero]), [f"{path}medicamentos[0].valorPagoModerador"])
+        self.assertEqual(out(consultas=[paid, zero]), [f"{path}consultas[1].valorPagoModerador"])
+        for kind, count in (("NC", 0), ("ND", 2), ("NA", 2)):  # in a credit note the payments are always 0 (field M21)
+            self.assertEqual(len(out(kind, consultas=[zero], medicamentos=[zero])), count, kind)
+        d = json.loads((EX / "valido.sintetico.json").read_text(encoding="utf-8"))
+        for u, item in zip(d["usuarios"], (paid, zero)):
+            u["servicios"] = {"medicamentos": [item]}
+        self.assertIn("$.usuarios[1].servicios.medicamentos[0].valorPagoModerador: debe ser 1 o mas", self.errors(d))  # nor does another person pay
+
+    def test_v004_advance_payment_is_a_notice(self):  # RVC092
+        said = "conceptoRecaudo: aviso: 04, anticipo, va solo en la factura electronica y no en el RIPS (RVC092, notificacion)"
+        visit = {"consultas": [self.consulta(conceptoRecaudo="04", valorPagoModerador=5000)]}
+        self.assertIn(said, self.check(visit))
+        self.assertIn("OK", self.check(visit))
+        self.assertNotIn("RVC092", self.check(visit, *FIRST))
+        for section in ("consultas", "procedimientos", "medicamentos", "otrosServicios"):
+            for concept, times in (("04", 1), ("01", 0), ("05", 0), (None, 0)):
+                self.assertEqual(self.check({section: [{"conceptoRecaudo": concept}]}).count(f"{section}[0].{said}"), times, (section, concept))
+
+    def test_v004_codes_that_a_table_keeps_for_other_services(self):
+        """The table has the code, but its column for this service says NO (fields C08, P10, R03, H05 and H02). Copied from the pages of SISPRO on 31 December 2026."""
+        for section, field, codes, wrong in (
+                ("consultas", "finalidadTecnologiaSalud", range(11, 45), {14, 26, *range(28, 43)}),
+                ("procedimientos", "finalidadTecnologiaSalud", range(11, 45), {21}),
+                ("consultas", "causaMotivoAtencion", range(21, 50), set()),
+                ("urgencias", "causaMotivoAtencion", range(21, 50), {40, 41}),
+                ("hospitalizacion", "causaMotivoAtencion", range(21, 50), {40, 41}),
+                ("procedimientos", "viaIngresoServicioSalud", range(1, 15), set()),
+                ("hospitalizacion", "viaIngresoServicioSalud", range(1, 15), {1, 4})):
+            out = self.check({section: [{field: f"{c:02}"} for c in codes]})
+            right = ", ".join(f"{c:02}" for c in codes if c not in wrong)
+            for i, c in enumerate(codes):
+                with self.subTest(section=section, field=field, code=c):
+                    self.assertEqual(f"{section}[{i}].{field}: la tabla " in out, c in wrong)
+            self.assertEqual(out.count(f" de SISPRO no admite este codigo en {section}; admite {right}\n"), len(wrong))
+        visit = {"consultas": [self.consulta(finalidadTecnologiaSalud="32")]}
+        self.assertIn("1 error(es)", self.check(visit))
+        self.assertIn("OK", self.check(visit, *FIRST))
+
     def test_cross_rules_do_not_crash_on_odd_values(self):
         for value in (None, True, [], {}, "", "x", -1, 1.5, "2026-02-30 10:00", "\ud800"):
-            for section, names in {"consultas": ("fechaInicioAtencion", "codDiagnosticoPrincipal", "codDiagnosticoRelacionado1"),
-                                   "medicamentos": ("cantidadMedicamento", "vrUnitMedicamento", "vrServicio", "codTecnologiaSalud", "tipoMedicamento"),
+            for section, names in {"consultas": ("fechaInicioAtencion", "codDiagnosticoPrincipal", "codDiagnosticoRelacionado1",
+                                                 "finalidadTecnologiaSalud", "conceptoRecaudo", "valorPagoModerador", "numFEVPagoModerador"),
+                                   "medicamentos": ("cantidadMedicamento", "vrUnitMedicamento", "vrServicio", "codTecnologiaSalud", "tipoMedicamento",
+                                                    "conceptoRecaudo", "valorPagoModerador"),
                                    "hospitalizacion": ("fechaEgreso", "codDiagnosticoRelacionadoE1"), "recienNacidos": ("edadGestacional", "fechaNacimiento"),
                                    "otrosServicios": ("tipoOS", "nomTecnologiaSalud")}.items():
                 item = dict.fromkeys(names, value)
@@ -348,8 +428,8 @@ class Validator(unittest.TestCase):
     def test_other_services_quantity_has_1_to_5_digits(self):
         base = {"codPrestador": "110000000001", "numAutorizacion": None, "idMIPRES": None,
                 "fechaSuministroTecnologia": "2026-06-10 09:30", "tipoOS": "01", "codTecnologiaSalud": "T2387G",
-                "nomTecnologiaSalud": "Dispositivo", "tipoDocumentoIdentificacion": None,
-                "numDocumentoIdentificacion": None, "vrUnitOS": 0, "vrServicio": 0, "conceptoRecaudo": "05",
+                "nomTecnologiaSalud": "Dispositivo", "tipoDocumentoIdentificacion": "CC",
+                "numDocumentoIdentificacion": "9999999992", "vrUnitOS": 0, "vrServicio": 0, "conceptoRecaudo": "05",
                 "valorPagoModerador": 0, "numFEVPagoModerador": None, "consecutivo": 1}
         for value in (1, 5, 116, 12345):
             self.assertIn("OK", self.check({"otrosServicios": [{**base, "cantidadOS": value}]}))

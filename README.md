@@ -60,6 +60,22 @@ $.usuarios[0].servicios.urgencias[0].fechaInicioAtencion: tamano 15 fuera de lo 
 1 error(es) [res-948-2026-v004]
 ```
 
+## Lo que pagó el usuario
+
+Cuatro campos tienen que decir lo mismo: la finalidad, el concepto de recaudo, el valor y la factura del pago. Una consulta de planificación familiar (`19`) con cuota moderadora (`02`) da:
+
+```
+$.usuarios[0].servicios.consultas[0].conceptoRecaudo: debe ser 05, no aplica, con valorPagoModerador en 0: la finalidad informada no lleva pago del usuario (RVC084)
+```
+
+| Si en el registro… | entonces… | Regla del documento |
+|---|---|---|
+| `conceptoRecaudo` es `02` (cuota moderadora) o `03` (pago compartido de un plan voluntario) | `valorPagoModerador` es 1 o más | RVC060, rechazo |
+| `conceptoRecaudo` es `05` (no aplica) | `valorPagoModerador` es 0 | RVC061, rechazo; en `otrosServicios`, campo S14, aviso |
+| `conceptoRecaudo` es `05` (no aplica) | `numFEVPagoModerador` es `null` | campos C20, P19, M22 y S15, aviso |
+| la consulta tiene `finalidadTecnologiaSalud` `11`, `12`, `14`, `19` a `25` o `27` | `conceptoRecaudo` es `05` | RVC084, rechazo |
+| `conceptoRecaudo` es `04` (anticipo) | va en la factura electrónica, no en el RIPS | RVC092, notificación: sale como aviso |
+
 ## Qué revisa
 
 Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`), cada elemento de `usuarios[]` y cada servicio de `servicios` (`consultas`, `procedimientos`, `urgencias`, `hospitalizacion`, `recienNacidos`, `medicamentos`, `otrosServicios`):
@@ -79,9 +95,10 @@ Para la cabecera (`numDocumentoIdObligado`, `numFactura`, `tipoNota`, `numNota`)
 - Fecha `AAAA-MM-DD` (`fechaNacimiento` del usuario) y fecha-hora `AAAA-MM-DD HH:MM`, y que sean fechas reales.
 - `consecutivo`: inicia en 1 y sube de uno en uno, sin repetidos, en `usuarios` y en cada arreglo de servicios.
 - Con la 004, que los códigos de estos campos existan en su **tabla de SISPRO**: CUPS de consultas y procedimientos (RVC096, de rechazo), CIE-10, tipo de documento, tipo de usuario, sexo, país, municipio, zona, incapacidad, modalidad, grupo y servicio, finalidad, causa, vía de ingreso, destino al egreso, tipo de diagnóstico, de medicamento y de otros servicios, concepto de recaudo y tipo de nota.
+- Que la tabla admita el código **en ese servicio**. De las 34 finalidades, 17 existen pero no valen en una consulta: `14`, `26` y de la `28` a la `42`, como `32`, promoción de la alimentación saludable. En procedimientos no vale la `21`; en urgencias y hospitalización, las causas `40` y `41`; en hospitalización, las vías de ingreso `01` y `04`. El mensaje dice cuáles valen.
 - Un código que sigue en la tabla pero sin habilitar da un aviso.
 - La copia de las tablas va en [`rules/tablas-sispro.json`](rules/tablas-sispro.json) con su fecha, que sale en los mensajes de los códigos que se buscan en ellas.
-- Con la 004, 23 reglas que comparan datos entre sí o con la fecha de hoy (`RVG12`, `RVG13`, `RVC006`, `RVC007`, `RVC013`, `RVC038` a `RVC041`, `RVC043`, `RVC045`, `RVC046`, `RVC057`, `RVC066`, `RVC079` a `RVC081`, `RVC086` a `RVC089`, `RVC094` y `RVC097`): atenciones antes de nacer o en el futuro, egresos antes del ingreso, diagnósticos repetidos, usuarios repetidos, documento que no corresponde a la edad y otras. Las que la norma trata como notificación salen como aviso. El número de la regla va en el mensaje.
+- Con la 004, 28 reglas que comparan datos entre sí o con la fecha de hoy (`RVG12`, `RVG13`, `RVC006`, `RVC007`, `RVC013`, `RVC038` a `RVC043`, `RVC045`, `RVC046`, `RVC050`, `RVC057`, `RVC060`, `RVC061`, `RVC066`, `RVC079` a `RVC081`, `RVC084`, `RVC086` a `RVC089`, `RVC094` y `RVC097`): atenciones antes de nacer o en el futuro, egresos antes del ingreso, diagnósticos repetidos, usuarios repetidos, documento que no corresponde a la edad, causa de muerte sin informar cuando el paciente falleció (RVC042), dispositivo, insumo o servicio complementario sin la persona que lo ordenó (RVC050), y otras. Las que la norma trata como notificación salen como aviso. El número de la regla va en el mensaje.
 - Un nombre de sección desconocido dentro de `servicios` (por ejemplo, mal escrito) se informa como error.
 
 ## Reglas por versión
@@ -121,13 +138,16 @@ Lo que cambia en este programa entre una y otra:
 
 - No es el validador oficial. Solo el Mecanismo Único de Validación del Ministerio genera el CUV.
 - Las tablas de SISPRO son una copia del 24 de diciembre de 2026. Si el Ministerio habilita un código después, aquí saldrá como error hasta actualizar la copia. Solo se buscan los campos nombrados en «Qué revisa». No se buscan, por ejemplo, los CIE-11, `codPrestador`, `codTecnologiaSalud`, `unidadMedida`, `formaFarmaceutica` ni `unidadMinDispensa`.
-- Un código que no está en su tabla da error. Que lo sea en las tablas que no son CUPS es criterio de este programa.
+- Un código que no está en su tabla, o que la tabla no admite en ese servicio, da error. Que lo sea en las tablas que no son CUPS es criterio de este programa: el documento manda mirar la columna del servicio (campos C08, P10, R03, H02 y H05) y rechaza el contenido que no corresponde (RVG06), pero no nombra cada caso.
+- Las columnas por servicio se leyeron el 31 de diciembre de 2026. La [base de conocimiento](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/base-conocimiento-fevrips.zip) de la mesa de ayuda del Ministerio confirma que las finalidades marcadas «Consultas = NO» no se usan en consultas.
+- Con cuota moderadora y valor 0, el programa no dice nada si otro procedimiento, medicamento u otro servicio de ese usuario trae el valor: el documento pide ponerlo en uno solo de los registros de la orden (P18, M21 y S14), y el RIPS no dice cuáles son de la misma orden. Tampoco lo dice en una nota crédito (`NC`), donde ese valor va siempre en 0 (M21).
+- `RVC060` habla de «bono o vale de plan voluntario». La tabla `conceptoRecaudo` no trae ese nombre; su único concepto de planes voluntarios es `03`, y así se lee aquí.
+- El ejemplo de consultas del propio documento (pág. 42) trae la finalidad `11` con cuota moderadora, y `RVC084` la rechaza. Aquí se sigue la regla.
 - Un código CUPS que sigue en la tabla sin habilitar da un aviso; el validador oficial puede rechazarlo.
 - Un código de MIPRES en `codProcedimiento` da error, porque ese campo se busca en la tabla CUPS.
 - No compara nada con la factura electrónica XML.
 - De las reglas `RVG`/`RVC` solo cubre las nombradas arriba (`RVC095`, sin cruzarla con la cobertura, y `RVC096`, solo en consultas y procedimientos) y, en parte, el tipo y el tamaño del dato (`RVG04`, `RVG05`). No aplica las demás ni suma valores.
 - No comprueba que el primer principio activo de una preparación magistral traiga su cantidad.
-- No comprueba que la causa de muerte venga informada cuando el paciente falleció.
 - De los 192 campos de la 004 revisa 191. Falta `numDocumentoIdentificacion` del recién nacido (N03): la tabla dice que es un número (pág. 82; las páginas son las del visor, porque el PDF no las numera), pero los ejemplos del mismo PDF (págs. 89, 122 y 127) y del Ministerio lo traen entre comillas. El programa no dice nada de este campo, venga escrito como venga.
 - Si falta la clave de un campo CIE-11, `codigoVIDA` o `vrDispensacion`, da un aviso y no un error.
 - La norma pide informar todos los campos, con `null` o `0` cuando no hay dato (pág. 8).

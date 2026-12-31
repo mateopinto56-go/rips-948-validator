@@ -58,6 +58,22 @@ $.usuarios[0].servicios.urgencias[0].fechaInicioAtencion: tamano 15 fuera de lo 
 1 error(es) [res-948-2026-v004]
 ```
 
+## What the patient paid
+
+Four fields have to agree: the purpose of the visit, the payment concept, the value and the invoice of the payment. A family planning visit (`19`) with a "cuota moderadora" (`02`) gives:
+
+```
+$.usuarios[0].servicios.consultas[0].conceptoRecaudo: debe ser 05, no aplica, con valorPagoModerador en 0: la finalidad informada no lleva pago del usuario (RVC084)
+```
+
+| If in the record… | then… | Rule of the document |
+|---|---|---|
+| `conceptoRecaudo` is `02` ("cuota moderadora") or `03` (shared payment of a voluntary plan) | `valorPagoModerador` is 1 or more | RVC060, rejection |
+| `conceptoRecaudo` is `05` (does not apply) | `valorPagoModerador` is 0 | RVC061, rejection; in `otrosServicios`, field S14, warning |
+| `conceptoRecaudo` is `05` (does not apply) | `numFEVPagoModerador` is `null` | fields C20, P19, M22 and S15, warning |
+| the visit has `finalidadTecnologiaSalud` `11`, `12`, `14`, `19` to `25` or `27` | `conceptoRecaudo` is `05` | RVC084, rejection |
+| `conceptoRecaudo` is `04` (advance) | it goes in the electronic invoice, not in the RIPS | RVC092, notification: a warning here |
+
 ## What it checks
 
 - For the fields listed in the rules file: presence (including discharge and cause-of-death diagnoses), JSON types (a string in quotes, `C`, or a number without quotes, `N`), sizes from the "Tamaño" column of Documento Técnico 1 (for example `codConsulta` = 6, `codPrestador` = 12), and date (`YYYY-MM-DD`) and date-time (`YYYY-MM-DD HH:MM`) formats, which must be real dates (`2026-02-30` is an error).
@@ -78,9 +94,10 @@ $.usuarios[0].servicios.urgencias[0].fechaInicioAtencion: tamano 15 fuera de lo 
 - Fields not covered yet are under Limits. A section name it does not know inside `servicios` (for example a typo) is reported as an error.
 
 - With version 004 the codes in these fields must also exist in their **SISPRO table**: CUPS in consultations and procedures (RVC096, a rejection), CIE-10, document type, user type, sex, country, municipality, area, sick leave, modality, service group and service, purpose, cause, way of admission, discharge destination, type of diagnosis, of medicine and of other services, payment concept and note type.
+- The table must also accept the code **in that service**. Of the 34 purposes, 17 exist but are not valid in a consultation: `14`, `26` and `28` to `42`, such as `32`, promotion of healthy eating. In procedures `21` is not valid; in emergencies and hospital stays, causes `40` and `41`; in hospital stays, ways of admission `01` and `04`. The message lists the valid ones.
 - A code that is still in the table but switched off gives a warning.
 - The copy of the tables is [`rules/tablas-sispro.json`](rules/tablas-sispro.json); its date appears in the messages about codes that are looked up in them.
-- Version 004 also gets 23 rules that compare values with each other or with today's date (RVG12, RVG13, RVC006, RVC007, RVC013, RVC038 to RVC041, RVC043, RVC045, RVC046, RVC057, RVC066, RVC079 to RVC081, RVC086 to RVC089, RVC094 and RVC097): care before birth or in the future, discharge before admission, repeated diagnoses or users, a document type that does not fit the age, and others. The ones the norm treats as notifications are warnings.
+- Version 004 also gets 28 rules that compare values with each other or with today's date (RVG12, RVG13, RVC006, RVC007, RVC013, RVC038 to RVC043, RVC045, RVC046, RVC050, RVC057, RVC060, RVC061, RVC066, RVC079 to RVC081, RVC084, RVC086 to RVC089, RVC094 and RVC097): care before birth or in the future, discharge before admission, repeated diagnoses or users, a document type that does not fit the age, no cause of death when the patient died (RVC042), a device, supply or complementary service without the person who ordered it (RVC050), and others. The ones the norm treats as notifications are warnings.
 - Each message carries the number of its rule.
 
 ## Rules by version
@@ -113,13 +130,16 @@ Summary of the resolution by a third party, in Spanish: <https://www.cerlatam.co
 
 - The SISPRO tables are a copy from 24 December 2026: a code the Ministry enables later is an error here until the copy is updated.
 - Only the fields named above are looked up. Not looked up, for example: CIE-11 codes, `codPrestador`, `codTecnologiaSalud`, `unidadMedida`, `formaFarmaceutica` and `unidadMinDispensa`.
-- A code that is not in its table is an error; for the tables other than CUPS, that is this program's choice.
+- A code that is not in its table, or that the table does not accept in that service, is an error. For the tables other than CUPS that is this program's choice: the document says to look at the column of the service (fields C08, P10, R03, H02 and H05) and rejects content that does not correspond (RVG06), but does not name each case.
+- The columns by service were read on 31 December 2026. The [knowledge base](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/base-conocimiento-fevrips.zip) of the Ministry's help desk confirms that the purposes marked "Consultas = NO" are not for consultations.
+- With a "cuota moderadora" and a value of 0, the program says nothing if another procedure, medicine or other service of that user carries the value: the document asks for it in only one of the records of the order (P18, M21 and S14), and the RIPS does not say which records belong to the same order. Nor does it in a credit note (`NC`), where that value is always 0 (M21).
+- `RVC060` speaks of a "bono o vale de plan voluntario". The table `conceptoRecaudo` does not have that name; its only concept for voluntary plans is `03`, and that is how it is read here.
+- The consultation example in the document itself (page 42) has purpose `11` with a "cuota moderadora", which `RVC084` rejects. We follow the rule.
 - A CUPS code that is still in the table but switched off gives a warning, and the official validator may reject it.
 - A MIPRES code in `codProcedimiento` is an error, because that field is looked up in the CUPS table.
 - No comparison with the XML electronic invoice and no sums. It does not produce the CUV: only the Ministry's Mecanismo Único de Validación does.
 - Of the RVG/RVC rules it covers only the ones named above, RVG03, RVG07, RVC058, RVC095 (without checking it against the coverage), RVC096 (only in consultations and procedures) and, in part, data type and size (RVG04, RVG05).
 - Not the official validator. It does not check that the first active ingredient of a compounded medicine carries its quantity.
-- It does not check that a cause of death is given when the patient died.
 - It checks 191 of the 192 fields of version 004. The one left out is the newborn's `numDocumentoIdentificacion` (N03): the table says it is a number (page 82; page numbers are those of the PDF viewer, because the document has none), but the examples in the same PDF (pages 89, 122 and 127) and from the Ministry write it in quotes. The program reports nothing for it, whichever way it is written.
 - The CIE-11 fields, `codigoVIDA` and `vrDispensacion` (57 fields, only with version 004) are checked for type and size when present. If keys are missing there is a single warning per file with how many, not an error.
 - The document asks for every field, with `null` or `0` when there is no data (page 8).

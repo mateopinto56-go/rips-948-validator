@@ -1,7 +1,7 @@
 {
   "version": "res-948-2026-v004",
   "fuente": "Resolucion 948 de 2026 (Minsalud, 14-may-2026), Documento Tecnico 1 'Especificaciones tecnicas de los campos de datos y las reglas de validacion del RIPS como soporte de la FEV en salud', version 004: la portada dice noviembre de 2026 y el micrositio de facturacion electronica la publica con fecha 15 de diciembre de 2026. Secciones 4 'Detalle de los datos de RIPS', 5 'Validaciones generales' y 6 'Validaciones por campo'. https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/campos-datos-validacion-rips-fev-doc-tec1-v04-nov2026.pdf",
-  "formato": "TIPO:TAMANO. TIPO C=cadena, N=numero, sin decimales si el tamano no trae (a,b) (pag. 6: la longitud decimal 'sera informada en cada campo'; seccion 1.5, pag. 7-8: con formato 0-11 o 1-11, informar 1,105.13 'No es posible'). TAMANO: lista separada por comas de n o a-b; 0 permite null (en cadenas, \"\" pasa con aviso); * sin limite; (a,b) admite decimales, hasta a cifras enteras y b decimales (seccion 1.5, pag. 7). Sufijos: @dt fecha-hora AAAA-MM-DD HH:MM, @d fecha AAAA-MM-DD, @seq consecutivo 1,2,3..., @pos mayor que cero, @pos;campo=valor igual pero admite 0 si ese otro campo del mismo registro tiene ese valor. obligatorio_si: [campo, otro campo, valor] = campo no puede venir vacio cuando el otro tiene ese valor. null_si_no: igual, pero campo debe ser null cuando el otro NO tiene ninguno de esos valores. @a-b el numero va de a hasta b. avisos: por seccion, [campo, otro campo, valores, patron, motivo] = aviso si el otro tiene uno de esos valores (null = cualquier valor) y campo no cumple el patron. ? delante del tipo = el campo se revisa si viene; si falta no da error, sino un solo aviso por archivo (campos CIE-11, codigoVIDA y vrDispensacion). cruces: por seccion, [regla, R (rechazo) o N (notificacion), comprobacion, campos y limites] = reglas que comparan unos datos con otros o con la fecha de hoy; las que necesitan la factura no estan. tablas: por seccion, campo = tabla de SISPRO (tablas-sispro.json) donde debe estar el codigo, o la lista de los valores que admite el documento; codTecnologiaSalud no se busca porque tambien admite codigos de MIPRES, IUM y CUM. fuente_cruces: pagina de cada una. fuente_campos: pagina del PDF del Documento Tecnico 1, version 004, de donde sale cada regla (el PDF no lleva numeros de pagina impresos).",
+  "formato": "TIPO:TAMANO. TIPO C=cadena, N=numero, sin decimales si el tamano no trae (a,b) (pag. 6: la longitud decimal 'sera informada en cada campo'; seccion 1.5, pag. 7-8: con formato 0-11 o 1-11, informar 1,105.13 'No es posible'). TAMANO: lista separada por comas de n o a-b; 0 permite null (en cadenas, \"\" pasa con aviso); * sin limite; (a,b) admite decimales, hasta a cifras enteras y b decimales (seccion 1.5, pag. 7). Sufijos: @dt fecha-hora AAAA-MM-DD HH:MM, @d fecha AAAA-MM-DD, @seq consecutivo 1,2,3..., @pos mayor que cero, @pos;campo=valor igual pero admite 0 si ese otro campo del mismo registro tiene ese valor. obligatorio_si: [campo, otro campo, valor] = campo no puede venir vacio cuando el otro tiene ese valor. null_si_no: igual, pero campo debe ser null cuando el otro NO tiene ninguno de esos valores. @a-b el numero va de a hasta b. avisos: por seccion, [campo, otro campo, valores, patron, motivo] = aviso si el otro tiene uno de esos valores (null = cualquier valor) y campo no cumple el patron. ? delante del tipo = el campo se revisa si viene; si falta no da error, sino un solo aviso por archivo (campos CIE-11, codigoVIDA y vrDispensacion). cruces: por seccion, [regla, R (rechazo) o N (notificacion), comprobacion, campos y limites] = reglas que comparan unos datos con otros o con la fecha de hoy; las que necesitan la factura no estan. A en vez de R o N: el documento lo pide sin decir si es rechazo, y sale como aviso. debe_ser: campo, valor, otro campo, valores del otro, motivo = campo, si trae dato, solo puede ser ese valor cuando el otro tiene uno de esos valores. pago: campo, otro campo, valores del otro, motivo = campo no puede ser 0 cuando el otro tiene uno de esos valores. tablas: por seccion, campo = tabla de SISPRO (tablas-sispro.json) donde debe estar el codigo, o la lista de los valores que admite el documento; un codigo que la tabla marca NO para ese servicio da error (campos C08, P10, R03, H02 y H05: 'teniendo en cuenta la columna de la tabla de referencia'; pag. 4: las validaciones de contenido miran los valores permitidos segun las tablas de SISPRO; RVG06, pag. 130, es de rechazo). codTecnologiaSalud no se busca porque tambien admite codigos de MIPRES, IUM y CUM. fuente_cruces: pagina de cada una. fuente_campos: pagina del PDF del Documento Tecnico 1, version 004, de donde sale cada regla (el PDF no lleva numeros de pagina impresos).",
   "fuente_campos": {
     "raiz.numDocumentoIdObligado": "seccion 4.1, campo T01, pag. 19",
     "raiz.numFactura": "seccion 4.1, campo T02, pag. 19",
@@ -36,7 +36,7 @@
     "consultas.tipoDocumentoIdentificacion": "seccion 4.3.1, campo C15, pag. 40",
     "consultas.numDocumentoIdentificacion": "seccion 4.3.1, campo C16, pag. 40",
     "consultas.vrServicio": "seccion 4.3.1, campo C17, pag. 40",
-    "consultas.conceptoRecaudo": "seccion 4.3.1, campo C18, pag. 41",
+    "consultas.conceptoRecaudo": "seccion 4.3.1, campo C18, pag. 41; aviso: seccion 6, regla RVC092, pag. 152",
     "consultas.valorPagoModerador": "seccion 4.3.1, campo C19, pag. 41",
     "consultas.numFEVPagoModerador": "seccion 4.3.1, campo C20, pag. 42",
     "consultas.consecutivo": "seccion 4.3.1, campo C21, pag. 42",
@@ -65,7 +65,7 @@
     "procedimientos.codDiagnosticoRelacionado": "seccion 4.3.2, campo P14, pag. 51",
     "procedimientos.codComplicacion": "seccion 4.3.2, campo P15, pag. 52",
     "procedimientos.vrServicio": "seccion 4.3.2, campo P16, pag. 54",
-    "procedimientos.conceptoRecaudo": "seccion 4.3.2, campo P17, pag. 54",
+    "procedimientos.conceptoRecaudo": "seccion 4.3.2, campo P17, pag. 54; aviso: seccion 6, regla RVC092, pag. 152",
     "procedimientos.valorPagoModerador": "seccion 4.3.2, campo P18, pag. 55",
     "procedimientos.numFEVPagoModerador": "seccion 4.3.2, campo P19, pag. 56",
     "procedimientos.consecutivo": "seccion 4.3.2, campo P20, pag. 56",
@@ -166,7 +166,7 @@
     "medicamentos.numDocumentoIdentificacion": "seccion 4.3.6, campo M17, pag. 99",
     "medicamentos.vrUnitMedicamento": "seccion 4.3.6, campo M18, pag. 100",
     "medicamentos.vrServicio": "seccion 4.3.6, campo M19, pag. 101",
-    "medicamentos.conceptoRecaudo": "seccion 4.3.6, campo M20, pag. 102",
+    "medicamentos.conceptoRecaudo": "seccion 4.3.6, campo M20, pag. 102; aviso: seccion 6, regla RVC092, pag. 152",
     "medicamentos.valorPagoModerador": "seccion 4.3.6, campo M21, pag. 102",
     "medicamentos.numFEVPagoModerador": "seccion 4.3.6, campo M22, pag. 103",
     "medicamentos.consecutivo": "seccion 4.3.6, campo M23, pag. 104",
@@ -188,7 +188,7 @@
     "otrosServicios.numDocumentoIdentificacion": "seccion 4.3.7, campo S10, pag. 113",
     "otrosServicios.vrUnitOS": "seccion 4.3.7, campo S11, pag. 113",
     "otrosServicios.vrServicio": "seccion 4.3.7, campo S12, pag. 113",
-    "otrosServicios.conceptoRecaudo": "seccion 4.3.7, campo S13, pag. 114",
+    "otrosServicios.conceptoRecaudo": "seccion 4.3.7, campo S13, pag. 114; aviso: seccion 6, regla RVC092, pag. 152",
     "otrosServicios.valorPagoModerador": "seccion 4.3.7, campo S14, pag. 114",
     "otrosServicios.numFEVPagoModerador": "seccion 4.3.7, campo S15, pag. 115",
     "otrosServicios.consecutivo": "seccion 4.3.7, campo S16, pag. 116",
@@ -223,15 +223,23 @@
     ["registroSIRAS", "tipoUsuario", ["10", "14"]]
   ],
   "avisos": {
+    "consultas": [
+      ["conceptoRecaudo", "conceptoRecaudo", ["04"], "", "04, anticipo, va solo en la factura electronica y no en el RIPS (RVC092, notificacion)"]
+    ],
+    "otrosServicios": [
+      ["conceptoRecaudo", "conceptoRecaudo", ["04"], "", "04, anticipo, va solo en la factura electronica y no en el RIPS (RVC092, notificacion)"]
+    ],
     "usuarios": [
       ["registroSIRAS", "tipoUsuario", ["10", "14"], ".+", "falta el registro SIRAS, que la norma pide para los tipos de usuario 10 y 14 (RVC095, notificacion)"],
       ["numDocumentoIdentificacion", "tipoDocumentoIdentificacion", ["SI"], "[0-9]{10}", "con el tipo de documento SI el numero lleva 10 digitos: 5 del codigo de habilitacion de la sede y el consecutivo (campo U02); puede ser rechazo"]
     ],
     "medicamentos": [
-      ["nomCodDiagnosticoPrincipalCIE11", "codDiagnosticoPrincipalCIE11", null, "(?s).+", "con codDiagnosticoPrincipalCIE11 informado aqui va el nombre del diagnostico, sin caracteres invisibles (campo M25); puede ser rechazo"]
+      ["nomCodDiagnosticoPrincipalCIE11", "codDiagnosticoPrincipalCIE11", null, "(?s).+", "con codDiagnosticoPrincipalCIE11 informado aqui va el nombre del diagnostico, sin caracteres invisibles (campo M25); puede ser rechazo"],
+      ["conceptoRecaudo", "conceptoRecaudo", ["04"], "", "04, anticipo, va solo en la factura electronica y no en el RIPS (RVC092, notificacion)"]
     ],
     "procedimientos": [
-      ["numAutorizacion", "idMIPRES", null, ".{20}", "con idMIPRES informado aqui va el ID de prescripcion de MIPRES, de 20 caracteres (campo P04); puede ser rechazo"]
+      ["numAutorizacion", "idMIPRES", null, ".{20}", "con idMIPRES informado aqui va el ID de prescripcion de MIPRES, de 20 caracteres (campo P04); puede ser rechazo"],
+      ["conceptoRecaudo", "conceptoRecaudo", ["04"], "", "04, anticipo, va solo en la factura electronica y no en el RIPS (RVC092, notificacion)"]
     ]
   },
   "cruces": {
@@ -244,12 +252,19 @@
       ["RVC013", "R", "no_futura", "fechaInicioAtencion"],
       ["RVC079", "R", "tras_nacer", "fechaInicioAtencion"],
       ["RVC086", "R", "distinto_del_primero", "codDiagnosticoPrincipal", "codDiagnosticoRelacionado1", "codDiagnosticoRelacionado2", "codDiagnosticoRelacionado3"],
-      ["RVC087", "R", "sin_repetir", "codDiagnosticoRelacionado1", "codDiagnosticoRelacionado2", "codDiagnosticoRelacionado3"]
+      ["RVC087", "R", "sin_repetir", "codDiagnosticoRelacionado1", "codDiagnosticoRelacionado2", "codDiagnosticoRelacionado3"],
+      ["RVC060", "R", "pago", "valorPagoModerador", "conceptoRecaudo", ["02", "03"], "debe ser 1 o mas si conceptoRecaudo es 02 o 03; si no hubo pago, conceptoRecaudo es 05, no aplica"],
+      ["RVC061", "R", "debe_ser", "valorPagoModerador", 0, "conceptoRecaudo", ["05"], "debe ser 0 si conceptoRecaudo es 05, no aplica; si hubo pago, cambia conceptoRecaudo"],
+      ["campo C20", "A", "debe_ser", "numFEVPagoModerador", null, "conceptoRecaudo", ["05"], "debe ser null si conceptoRecaudo es 05, no aplica"],
+      ["RVC084", "R", "debe_ser", "conceptoRecaudo", "05", "finalidadTecnologiaSalud", ["11", "12", "14", "19", "20", "21", "22", "23", "24", "25", "27"], "debe ser 05, no aplica, con valorPagoModerador en 0: la finalidad informada no lleva pago del usuario"]
     ],
     "procedimientos": [
       ["RVC013", "R", "no_futura", "fechaInicioAtencion"],
       ["RVC079", "R", "tras_nacer", "fechaInicioAtencion"],
-      ["RVC086", "R", "distinto_del_primero", "codDiagnosticoPrincipal", "codDiagnosticoRelacionado"]
+      ["RVC086", "R", "distinto_del_primero", "codDiagnosticoPrincipal", "codDiagnosticoRelacionado"],
+      ["RVC060", "R", "pago", "valorPagoModerador", "conceptoRecaudo", ["02", "03"], "debe ser 1 o mas si conceptoRecaudo es 02 o 03; si no hubo pago, conceptoRecaudo es 05, no aplica"],
+      ["RVC061", "R", "debe_ser", "valorPagoModerador", 0, "conceptoRecaudo", ["05"], "debe ser 0 si conceptoRecaudo es 05, no aplica; si hubo pago, cambia conceptoRecaudo"],
+      ["campo P19", "A", "debe_ser", "numFEVPagoModerador", null, "conceptoRecaudo", ["05"], "debe ser null si conceptoRecaudo es 05, no aplica"]
     ],
     "urgencias": [
       ["RVC038", "R", "no_futura", "fechaInicioAtencion"],
@@ -259,7 +274,8 @@
       ["RVC080", "R", "tras_nacer", "fechaEgreso"],
       ["RVC040", "N", "horas", "fechaInicioAtencion", "fechaEgreso", 0, 48],
       ["RVC088", "R", "distinto_del_primero", "codDiagnosticoPrincipalE", "codDiagnosticoRelacionadoE1", "codDiagnosticoRelacionadoE2", "codDiagnosticoRelacionadoE3"],
-      ["RVC089", "R", "sin_repetir", "codDiagnosticoRelacionadoE1", "codDiagnosticoRelacionadoE2", "codDiagnosticoRelacionadoE3"]
+      ["RVC089", "R", "sin_repetir", "codDiagnosticoRelacionadoE1", "codDiagnosticoRelacionadoE2", "codDiagnosticoRelacionadoE3"],
+      ["RVC042", "R", "obligatorio_con", "codDiagnosticoCausaMuerte", "condicionDestinoUsuarioEgreso", "02"]
     ],
     "hospitalizacion": [
       ["RVC038", "R", "no_futura", "fechaInicioAtencion"],
@@ -269,7 +285,8 @@
       ["RVC080", "R", "tras_nacer", "fechaEgreso"],
       ["RVC041", "N", "horas", "fechaInicioAtencion", "fechaEgreso", 6, null],
       ["RVC088", "R", "distinto_del_primero", "codDiagnosticoPrincipalE", "codDiagnosticoRelacionadoE1", "codDiagnosticoRelacionadoE2", "codDiagnosticoRelacionadoE3"],
-      ["RVC089", "R", "sin_repetir", "codDiagnosticoRelacionadoE1", "codDiagnosticoRelacionadoE2", "codDiagnosticoRelacionadoE3"]
+      ["RVC089", "R", "sin_repetir", "codDiagnosticoRelacionadoE1", "codDiagnosticoRelacionadoE2", "codDiagnosticoRelacionadoE3"],
+      ["RVC042", "R", "obligatorio_con", "codDiagnosticoCausaMuerte", "condicionDestinoUsuarioEgreso", "02"]
     ],
     "recienNacidos": [
       ["RVC045", "R", "no_futura", "fechaNacimiento"],
@@ -277,22 +294,32 @@
       ["RVC043", "R", "no_futura", "fechaEgreso"],
       ["RVC080", "R", "tras_nacer", "fechaEgreso"],
       ["RVC057", "R", "entre", "edadGestacional", 20, 46],
-      ["RVC097", "N", "entre", "numConsultasCPrenatal", 0, 15]
+      ["RVC097", "N", "entre", "numConsultasCPrenatal", 0, 15],
+      ["RVC042", "R", "obligatorio_con", "codDiagnosticoCausaMuerte", "condicionDestinoUsuarioEgreso", "02"]
     ],
     "medicamentos": [
       ["RVC013", "R", "no_futura", "fechaDispensAdmon"],
       ["RVC079", "R", "tras_nacer", "fechaDispensAdmon"],
       ["RVC086", "R", "distinto_del_primero", "codDiagnosticoPrincipal", "codDiagnosticoRelacionado"],
       ["RVC094", "N", "producto", "vrServicio", "cantidadMedicamento", "vrUnitMedicamento"],
-      ["RVG13", "N", "mismo_y_misma_fecha", "codTecnologiaSalud", "fechaDispensAdmon"]
+      ["RVG13", "N", "mismo_y_misma_fecha", "codTecnologiaSalud", "fechaDispensAdmon"],
+      ["RVC060", "R", "pago", "valorPagoModerador", "conceptoRecaudo", ["02", "03"], "debe ser 1 o mas si conceptoRecaudo es 02 o 03; si no hubo pago, conceptoRecaudo es 05, no aplica"],
+      ["RVC061", "R", "debe_ser", "valorPagoModerador", 0, "conceptoRecaudo", ["05"], "debe ser 0 si conceptoRecaudo es 05, no aplica; si hubo pago, cambia conceptoRecaudo"],
+      ["campo M22", "A", "debe_ser", "numFEVPagoModerador", null, "conceptoRecaudo", ["05"], "debe ser null si conceptoRecaudo es 05, no aplica"]
     ],
     "otrosServicios": [
       ["RVC013", "R", "no_futura", "fechaSuministroTecnologia"],
       ["RVC079", "R", "tras_nacer", "fechaSuministroTecnologia"],
-      ["RVC066", "R", "obligatorio_con", "nomTecnologiaSalud", "tipoOS", "01"]
+      ["RVC066", "R", "obligatorio_con", "nomTecnologiaSalud", "tipoOS", "01"],
+      ["RVC050", "R", "obligatorio_con", "tipoDocumentoIdentificacion", "tipoOS", "01"],
+      ["RVC050", "R", "obligatorio_con", "numDocumentoIdentificacion", "tipoOS", "01"],
+      ["RVC050", "R", "obligatorio_con", "tipoDocumentoIdentificacion", "tipoOS", "04"],
+      ["RVC050", "R", "obligatorio_con", "numDocumentoIdentificacion", "tipoOS", "04"],
+      ["campo S14", "A", "debe_ser", "valorPagoModerador", 0, "conceptoRecaudo", ["05"], "debe ser 0 si conceptoRecaudo es 05, no aplica; si hubo pago, cambia conceptoRecaudo"],
+      ["campo S15", "A", "debe_ser", "numFEVPagoModerador", null, "conceptoRecaudo", ["05"], "debe ser null si conceptoRecaudo es 05, no aplica"]
     ]
   },
-  "fuente_cruces": {"RVC006": "seccion 6, pag. 134", "RVC007": "seccion 6, pag. 134; edades por documento: campo U04, pag. 22-23", "RVC013": "seccion 6, pag. 136", "RVC038": "seccion 6, pag. 141", "RVC039": "seccion 6, pag. 141", "RVC040": "seccion 6, pag. 141", "RVC041": "seccion 6, pag. 141", "RVC043": "seccion 6, pag. 142", "RVC045": "seccion 6, pag. 142", "RVC046": "seccion 6, pag. 142", "RVC057": "seccion 6, pag. 144", "RVC066": "seccion 6, pag. 146", "RVC079": "seccion 6, pag. 149", "RVC080": "seccion 6, pag. 149", "RVC081": "seccion 6, pag. 149", "RVC086": "seccion 6, pag. 151", "RVC087": "seccion 6, pag. 151", "RVC088": "seccion 6, pag. 151", "RVC089": "seccion 6, pag. 151", "RVC094": "seccion 6, pag. 152", "RVC097": "seccion 6, pag. 153", "RVG12": "seccion 5, pag. 131", "RVG13": "seccion 5, pag. 131"},
+  "fuente_cruces": {"RVC042": "seccion 6, pag. 141-142; 02 es Paciente muerto en la tabla CondicionyDestinoUsuarioEgreso", "RVC050": "seccion 6, pag. 143; 01 es Dispositivos medicos e insumos y 04 Servicios complementarios en la tabla TipoOtrosServicios", "RVC060": "seccion 6, pag. 145; 02 es Cuota moderadora en la tabla conceptoRecaudo, y el bono o vale de plan voluntario de la regla es 03, el unico concepto de planes voluntarios que tiene. Admite 0 en los demas items de una orden (campos P18, pag. 55; M21, pag. 102-103; S14, pag. 115) y en las notas credito (campo M21, pag. 103)", "RVC061": "seccion 6, pag. 145; 05 es No aplica en la tabla conceptoRecaudo", "RVC084": "seccion 6, pag. 150; los codigos, por su nombre en la tabla RIPSFinalidadConsultaVersion2", "campo C20": "seccion 4.3.1, pag. 42", "campo P19": "seccion 4.3.2, pag. 56", "campo M22": "seccion 4.3.6, pag. 103", "campo S14": "seccion 4.3.7, pag. 115", "campo S15": "seccion 4.3.7, pag. 116", "RVC006": "seccion 6, pag. 134", "RVC007": "seccion 6, pag. 134; edades por documento: campo U04, pag. 22-23", "RVC013": "seccion 6, pag. 136", "RVC038": "seccion 6, pag. 141", "RVC039": "seccion 6, pag. 141", "RVC040": "seccion 6, pag. 141", "RVC041": "seccion 6, pag. 141", "RVC043": "seccion 6, pag. 142", "RVC045": "seccion 6, pag. 142", "RVC046": "seccion 6, pag. 142", "RVC057": "seccion 6, pag. 144", "RVC066": "seccion 6, pag. 146", "RVC079": "seccion 6, pag. 149", "RVC080": "seccion 6, pag. 149", "RVC081": "seccion 6, pag. 149", "RVC086": "seccion 6, pag. 151", "RVC087": "seccion 6, pag. 151", "RVC088": "seccion 6, pag. 151", "RVC089": "seccion 6, pag. 151", "RVC094": "seccion 6, pag. 152", "RVC097": "seccion 6, pag. 153", "RVG12": "seccion 5, pag. 131", "RVG13": "seccion 5, pag. 131"},
   "tablas": {
     "raiz": {
       "tipoNota": "TipoNota"
