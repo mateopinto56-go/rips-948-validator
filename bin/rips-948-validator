@@ -319,13 +319,23 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--rules", default=DEFAULT_RULES, help="rules file name in rules/ (default %(default)s)")
     a = ap.parse_args(argv)
+    known = sorted(p.stem for p in RULES_DIR.glob("*.json") if p.stem != "tablas-sispro")
+    if a.rules not in known:
+        print(f"error: no existen las reglas {a.rules}; hay: {', '.join(known)}", file=sys.stderr)
+        return 2
     try:
         rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
         if "tablas" in rules:
             rules["codigos"] = json.loads((RULES_DIR / "tablas-sispro.json").read_text(encoding="utf-8"))
-        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys, parse_float=read_number)
+        text = Path(a.file).read_text(encoding="utf-8-sig")
+        if not text.strip():
+            raise ValueError("el archivo no tiene nada")
+        doc = json.loads(text, object_pairs_hook=unique_keys, parse_float=read_number)
     except (OSError, ValueError) as e:
-        print(f"error: {e}", file=sys.stderr)
+        why = {FileNotFoundError: "el archivo no existe", UnicodeDecodeError: "el archivo no viene en UTF-8"}.get(type(e), e)
+        if isinstance(e, json.JSONDecodeError):
+            why = f"no es JSON; el fallo empieza en la fila {e.lineno}, columna {e.colno}"
+        print(f"error: {a.file}: {why}", file=sys.stderr)
         return 2
     except RecursionError:
         print("error: el JSON tiene demasiados niveles anidados", file=sys.stderr)

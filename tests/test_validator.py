@@ -133,7 +133,15 @@ class Validator(unittest.TestCase):
                 self.assertIn("error(es)", self.check({section: [item, item, value]}, fechaNacimiento=value))
 
     def test_unreadable_input(self):
-        self.assertEqual(run("no-existe.json").returncode, 2)
+        r = run("no-existe.json")
+        self.assertEqual((r.returncode, r.stderr), (2, "error: no-existe.json: el archivo no existe\n"))
+        for text, encoding, why in (("", "utf-8", "el archivo no tiene nada"), (" \n", "utf-8", "el archivo no tiene nada"),
+                                    ('{\n  "a": 1,\n}', "utf-8", "no es JSON; el fallo empieza en la fila"),
+                                    ('{"a": "\u00f1"}', "latin-1", "el archivo no viene en UTF-8"),
+                                    ('{"a": 1, "a": 2}', "utf-8", "clave repetida en el JSON: 'a'")):
+            r = run_text(text, encoding=encoding)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("rips.json: " + why, r.stderr)
 
     def test_deeply_nested_json_is_unreadable_not_a_crash(self):
         for text in ("[" * 200000, "[" * 200000 + "]" * 200000, '{"a":' * 200000):
@@ -142,7 +150,9 @@ class Validator(unittest.TestCase):
             self.assertEqual(r.stderr, "error: el JSON tiene demasiados niveles anidados\n")
 
     def test_unknown_rules(self):
-        self.assertEqual(run(EX / "valido.sintetico.json", "--rules", "nope").returncode, 2)
+        for name in ("nope", "tablas-sispro"):
+            r = run(EX / "valido.sintetico.json", "--rules", name)
+            self.assertEqual((r.returncode, r.stderr), (2, f"error: no existen las reglas {name}; hay: res-948-2026, res-948-2026-v004\n"))
 
     def test_file_with_utf8_bom_is_read(self):
         r = run_text((EX / "valido.sintetico.json").read_text(encoding="utf-8"), encoding="utf-8-sig")
