@@ -95,6 +95,11 @@ def read_number(text):
             return math.nan
         return Decimal("0e-999999" if exponent.startswith("-") else 0)  # zero, whatever its exponent
 
+def read_int(text):
+    if len(text) > 4000:  # from 4,301 digits on, Python stops with a message about its own settings
+        raise ValueError("hay un numero de mas de 4.000 cifras")
+    return int(text)
+
 def unique_keys(pairs):
     """json keeps only the last repeated key, so the earlier value would never be validated."""
     obj = {}
@@ -327,12 +332,18 @@ def main(argv=None):
         rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
         if "tablas" in rules:
             rules["codigos"] = json.loads((RULES_DIR / "tablas-sispro.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        print(f"error: no se pueden leer las reglas {a.rules}: {e}", file=sys.stderr)
+        return 2
+    try:
         text = Path(a.file).read_text(encoding="utf-8-sig")
         if not text.strip():
             raise ValueError("el archivo no tiene nada")
-        doc = json.loads(text, object_pairs_hook=unique_keys, parse_float=read_number)
+        doc = json.loads(text, object_pairs_hook=unique_keys, parse_float=read_number, parse_int=read_int)
     except (OSError, ValueError) as e:
-        why = {FileNotFoundError: "el archivo no existe", UnicodeDecodeError: "el archivo no viene en UTF-8"}.get(type(e), e)
+        why = {FileNotFoundError: "el archivo no existe", NotADirectoryError: "el archivo no existe",
+               IsADirectoryError: "es una carpeta, no un archivo", PermissionError: "no hay permiso para leerlo",
+               UnicodeDecodeError: "el archivo no viene en UTF-8"}.get(type(e), "no se puede leer" if isinstance(e, OSError) else e)
         if isinstance(e, json.JSONDecodeError):
             why = f"no es JSON; el fallo empieza en la fila {e.lineno}, columna {e.colno}"
         print(f"error: {a.file}: {why}", file=sys.stderr)

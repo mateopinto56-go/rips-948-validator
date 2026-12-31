@@ -1,4 +1,4 @@
-import json, os, re, subprocess, sys, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -138,10 +138,34 @@ class Validator(unittest.TestCase):
         for text, encoding, why in (("", "utf-8", "el archivo no tiene nada"), (" \n", "utf-8", "el archivo no tiene nada"),
                                     ('{\n  "a": 1,\n}', "utf-8", "no es JSON; el fallo empieza en la fila"),
                                     ('{"a": "\u00f1"}', "latin-1", "el archivo no viene en UTF-8"),
+                                    ('{"a": ' + "9" * 5000 + "}", "utf-8", "hay un numero de mas de 4.000 cifras"),
                                     ('{"a": 1, "a": 2}', "utf-8", "clave repetida en el JSON: 'a'")):
             r = run_text(text, encoding=encoding)
             self.assertEqual(r.returncode, 2, r.stderr)
             self.assertIn("rips.json: " + why, r.stderr)
+
+    def test_what_is_not_a_file_is_said_in_spanish(self):
+        for path, why in ((EX, "es una carpeta, no un archivo"), (EX / "valido.sintetico.json" / "x", "el archivo no existe"), ("a" * 300, "no se puede leer")):
+            r = run(path)
+            self.assertEqual((r.returncode, r.stderr), (2, f"error: {path}: {why}\n"))
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read anything")
+    def test_a_file_without_permission(self):
+        with tempfile.NamedTemporaryFile(suffix=".json") as f:
+            os.chmod(f.name, 0)
+            r = run(f.name)
+        self.assertEqual((r.returncode, r.stderr), (2, f"error: {f.name}: no hay permiso para leerlo\n"))
+
+    def test_broken_rules_are_not_the_fault_of_the_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("bin", "rules"):
+                shutil.copytree(ROOT / name, Path(d) / name)
+            for spoil in (lambda p: p.write_text("{"), lambda p: p.unlink()):
+                spoil(Path(d) / "rules" / "tablas-sispro.json")
+                r = subprocess.run([sys.executable, Path(d) / "bin" / "rips-948-validator", EX / "valido.sintetico.json"], capture_output=True, text=True)
+                self.assertEqual((r.returncode, r.stdout), (2, ""))
+                self.assertIn("error: no se pueden leer las reglas res-948-2026", r.stderr)
+                self.assertNotIn("valido.sintetico.json", r.stderr)
 
     def test_deeply_nested_json_is_unreadable_not_a_crash(self):
         for text in ("[" * 200000, "[" * 200000 + "]" * 200000, '{"a":' * 200000):
