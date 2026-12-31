@@ -157,15 +157,19 @@ class Validator(unittest.TestCase):
         self.assertEqual((r.returncode, r.stderr), (2, f"error: {f.name}: no hay permiso para leerlo\n"))
 
     def test_broken_rules_are_not_the_fault_of_the_file(self):
+        default = "res-948-2026-v004"
         with tempfile.TemporaryDirectory() as d:
             for name in ("bin", "rules"):
                 shutil.copytree(ROOT / name, Path(d) / name)
-            for spoil in (lambda p: p.write_text("{"), lambda p: p.unlink()):
-                spoil(Path(d) / "rules" / "tablas-sispro.json")
-                r = subprocess.run([sys.executable, Path(d) / "bin" / "rips-948-validator", EX / "valido.sintetico.json"], capture_output=True, text=True)
-                self.assertEqual((r.returncode, r.stdout), (2, ""))
-                self.assertIn("error: no se pueden leer las reglas res-948-2026", r.stderr)
-                self.assertNotIn("valido.sintetico.json", r.stderr)
+            for name in ("tablas-sispro", default):
+                for spoil in (lambda p: p.write_text("{"), lambda p: p.write_text("{}"), lambda p: p.write_text("[]"), lambda p: p.unlink()):
+                    spoil(Path(d) / "rules" / f"{name}.json")
+                    r = subprocess.run([sys.executable, Path(d) / "bin" / "rips-948-validator", EX / "valido.sintetico.json"], capture_output=True, text=True)
+                    self.assertEqual((r.returncode, r.stdout), (2, ""))
+                    if name == default and not (Path(d) / "rules" / f"{name}.json").exists():
+                        self.assertIn(f"error: no existen las reglas {default}; hay:", r.stderr)
+                    else:
+                        self.assertEqual(r.stderr, f"error: no se pueden usar las reglas {default}: {name}.json falta, no se deja leer o esta incompleto; descarga el programa otra vez\n")
 
     def test_deeply_nested_json_is_unreadable_not_a_crash(self):
         for text in ("[" * 200000, "[" * 200000 + "]" * 200000, '{"a":' * 200000):

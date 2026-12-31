@@ -328,12 +328,18 @@ def main(argv=None):
     if a.rules not in known:
         print(f"error: no existen las reglas {a.rules}; hay: {', '.join(known)}", file=sys.stderr)
         return 2
+    name = a.rules
     try:
-        rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
+        rules = json.loads((RULES_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        for key in ("version", "raiz", "usuarios", "servicios"):
+            rules[key]
         if "tablas" in rules:
-            rules["codigos"] = json.loads((RULES_DIR / "tablas-sispro.json").read_text(encoding="utf-8"))
-    except (OSError, ValueError) as e:
-        print(f"error: no se pueden leer las reglas {a.rules}: {e}", file=sys.stderr)
+            name = "tablas-sispro"
+            rules["codigos"] = json.loads((RULES_DIR / f"{name}.json").read_text(encoding="utf-8"))
+            rules["codigos"]["tablas"]
+    except (OSError, ValueError, LookupError, TypeError):  # the rules come with the program: only a damaged copy gets here
+        print(f"error: no se pueden usar las reglas {a.rules}: {name}.json falta, no se deja leer o esta incompleto; "
+              "descarga el programa otra vez", file=sys.stderr)
         return 2
     try:
         text = Path(a.file).read_text(encoding="utf-8-sig")
