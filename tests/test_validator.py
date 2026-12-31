@@ -162,7 +162,9 @@ class Validator(unittest.TestCase):
         self.assertEqual(out(medicamentos=[zero, paid, zero]), [])
         for section in ("procedimientos", "otrosServicios"):
             self.assertEqual(out(medicamentos=[zero], **{section: [paid]}), [])
-        self.assertEqual(len(out(medicamentos=[zero, {**paid, "conceptoRecaudo": "03"}])), 1)  # another concept is another payment
+        shared, none = ({**x, "conceptoRecaudo": "03"} for x in (paid, zero))  # the document says it only of the cuota moderadora, 02
+        for items, wrong in (([zero, shared], 0), ([paid, none], 1), ([shared, none], 1)):
+            self.assertEqual(out(medicamentos=items), [f"{path}medicamentos[{wrong}].valorPagoModerador"])
         self.assertEqual(out(consultas=[zero], medicamentos=[paid]), [f"{path}consultas[0].valorPagoModerador"])  # a visit has its own payment
         self.assertEqual(out(consultas=[paid], medicamentos=[zero]), [f"{path}medicamentos[0].valorPagoModerador"])
         self.assertEqual(out(consultas=[paid, zero]), [f"{path}consultas[1].valorPagoModerador"])
