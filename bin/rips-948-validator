@@ -95,6 +95,11 @@ def read_number(text):
             return math.nan
         return Decimal("0e-999999" if exponent.startswith("-") else 0)  # zero, whatever its exponent
 
+def read_int(text):
+    if len(text) > 4000:  # from 4,301 digits on, Python stops with a message about its own settings
+        raise ValueError("hay un numero de mas de 4.000 cifras")
+    return int(text)
+
 def unique_keys(pairs):
     """json keeps only the last repeated key, so the earlier value would never be validated."""
     obj = {}
@@ -319,13 +324,40 @@ def main(argv=None):
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     ap.add_argument("--rules", default=DEFAULT_RULES, help="rules file name in rules/ (default %(default)s)")
     a = ap.parse_args(argv)
+    known = sorted(p.stem for p in RULES_DIR.glob("*.json") if p.stem != "tablas-sispro")
+    if a.rules not in known:
+        print(f"error: no existen las reglas {a.rules}; hay: {', '.join(known)}", file=sys.stderr)
+        return 2
+    name = a.rules
     try:
-        rules = json.loads((RULES_DIR / f"{a.rules}.json").read_text(encoding="utf-8"))
-        if "tablas" in rules:
-            rules["codigos"] = json.loads((RULES_DIR / "tablas-sispro.json").read_text(encoding="utf-8"))
-        doc = json.loads(Path(a.file).read_text(encoding="utf-8-sig"), object_pairs_hook=unique_keys, parse_float=read_number)
+        rules = json.loads((RULES_DIR / f"{name}.json").read_text(encoding="utf-8"))
+        for key in ("version", "raiz", "usuarios", "obligatorio_si", "null_si_no") + (("avisos", "cruces", "tablas") if name != "res-948-2026" else ()):
+            rules[key]
+        for section in SECTIONS:
+            rules["servicios"][section]
+        tables = {t for fields in rules.get("tablas", {}).values() for t in fields.values() if isinstance(t, str)}
+        if tables:
+            name = "tablas-sispro"
+            rules["codigos"] = json.loads((RULES_DIR / f"{name}.json").read_text(encoding="utf-8"))
+            rules["codigos"]["fecha"]
+            for table in tables:
+                rules["codigos"]["tablas"][table]["si"]
+    except (OSError, ValueError, LookupError, TypeError, AttributeError):  # the rules come with the program: only a damaged copy gets here
+        print(f"error: no se pueden usar las reglas {a.rules}: {name}.json falta, no se deja leer o esta incompleto; "
+              "descarga el programa otra vez", file=sys.stderr)
+        return 2
+    try:
+        text = Path(a.file).read_text(encoding="utf-8-sig")
+        if not text.strip():
+            raise ValueError("el archivo no tiene nada")
+        doc = json.loads(text, object_pairs_hook=unique_keys, parse_float=read_number, parse_int=read_int)
     except (OSError, ValueError) as e:
-        print(f"error: {e}", file=sys.stderr)
+        why = {FileNotFoundError: "el archivo no existe", NotADirectoryError: "el archivo no existe",
+               IsADirectoryError: "es una carpeta, no un archivo", PermissionError: "no hay permiso para leerlo",
+               UnicodeDecodeError: "el archivo no viene en UTF-8"}.get(type(e), "no se puede leer" if isinstance(e, OSError) else e)
+        if isinstance(e, json.JSONDecodeError):
+            why = f"no es JSON; el fallo empieza en la fila {e.lineno}, columna {e.colno}"
+        print(f"error: {a.file}: {why}", file=sys.stderr)
         return 2
     except RecursionError:
         print("error: el JSON tiene demasiados niveles anidados", file=sys.stderr)

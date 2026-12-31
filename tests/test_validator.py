@@ -1,4 +1,4 @@
-import json, os, re, subprocess, sys, tempfile, unittest
+import json, os, re, shutil, subprocess, sys, tempfile, unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -133,7 +133,65 @@ class Validator(unittest.TestCase):
                 self.assertIn("error(es)", self.check({section: [item, item, value]}, fechaNacimiento=value))
 
     def test_unreadable_input(self):
-        self.assertEqual(run("no-existe.json").returncode, 2)
+        r = run("no-existe.json")
+        self.assertEqual((r.returncode, r.stderr), (2, "error: no-existe.json: el archivo no existe\n"))
+        for text, encoding, why in (("", "utf-8", "el archivo no tiene nada"), (" \n", "utf-8", "el archivo no tiene nada"),
+                                    ('{\n  "a": 1,\n}', "utf-8", "no es JSON; el fallo empieza en la fila"),
+                                    ('{"a": "\u00f1"}', "latin-1", "el archivo no viene en UTF-8"),
+                                    ('{"a": ' + "9" * 5000 + "}", "utf-8", "hay un numero de mas de 4.000 cifras"),
+                                    ('{"a": 1, "a": 2}', "utf-8", "clave repetida en el JSON: 'a'")):
+            r = run_text(text, encoding=encoding)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn("rips.json: " + why, r.stderr)
+
+    def test_what_is_not_a_file_is_said_in_spanish(self):
+        for path, why in ((EX, "es una carpeta, no un archivo"), (EX / "valido.sintetico.json" / "x", "el archivo no existe"), ("a" * 300, "no se puede leer")):
+            r = run(path)
+            self.assertEqual((r.returncode, r.stderr), (2, f"error: {path}: {why}\n"))
+
+    @unittest.skipIf(os.geteuid() == 0, "root can read anything")
+    def test_a_file_without_permission(self):
+        with tempfile.NamedTemporaryFile(suffix=".json") as f:
+            os.chmod(f.name, 0)
+            r = run(f.name)
+        self.assertEqual((r.returncode, r.stderr), (2, f"error: {f.name}: no hay permiso para leerlo\n"))
+
+    def test_broken_rules_are_not_the_fault_of_the_file(self):
+        default = "res-948-2026-v004"
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("bin", "rules"):
+                shutil.copytree(ROOT / name, Path(d) / name)
+            for name in ("tablas-sispro", default):
+                for spoil in (lambda p: p.write_text("{"), lambda p: p.write_text("{}"), lambda p: p.write_text("[]"), lambda p: p.unlink()):
+                    spoil(Path(d) / "rules" / f"{name}.json")
+                    r = subprocess.run([sys.executable, Path(d) / "bin" / "rips-948-validator", EX / "valido.sintetico.json"], capture_output=True, text=True)
+                    self.assertEqual((r.returncode, r.stdout), (2, ""))
+                    if name == default and not (Path(d) / "rules" / f"{name}.json").exists():
+                        self.assertIn(f"error: no existen las reglas {default}; hay:", r.stderr)
+                    else:
+                        self.assertEqual(r.stderr, f"error: no se pueden usar las reglas {default}: {name}.json falta, no se deja leer o esta incompleto; descarga el programa otra vez\n")
+
+    def test_rules_without_one_of_their_parts(self):
+        """Without a part, a wrong code could pass as right: the program stops. Only what documents the rules can be missing."""
+        notes = {"fuente", "formato", "fuente_campos", "fuente_cruces"}
+        with tempfile.TemporaryDirectory() as d:
+            for name in ("bin", "rules"):
+                shutil.copytree(ROOT / name, Path(d) / name)
+            for name, inner, rules in (("res-948-2026-v004", "servicios", "res-948-2026-v004"), ("res-948-2026", "servicios", "res-948-2026"), ("tablas-sispro", "tablas", "res-948-2026-v004")):
+                path = Path(d) / "rules" / f"{name}.json"
+                whole = path.read_text(encoding="utf-8")
+                parts = [(k,) for k in json.loads(whole)] + [(inner, k) for k in list(json.loads(whole)[inner])[-2:]]
+                for part in parts:
+                    broken = json.loads(whole)
+                    del (broken if len(part) == 1 else broken[inner])[part[-1]]
+                    path.write_text(json.dumps(broken), encoding="utf-8")
+                    r = subprocess.run([sys.executable, Path(d) / "bin" / "rips-948-validator", EX / "valido.sintetico.json", "--rules", rules], capture_output=True, text=True)
+                    with self.subTest(name=name, part=part):
+                        self.assertNotIn("Traceback", r.stderr)
+                        if part[0] not in notes:
+                            self.assertEqual((r.returncode, r.stdout), (2, ""))
+                            self.assertIn(f"{name}.json falta, no se deja leer o esta incompleto", r.stderr)
+                path.write_text(whole, encoding="utf-8")
 
     def test_deeply_nested_json_is_unreadable_not_a_crash(self):
         for text in ("[" * 200000, "[" * 200000 + "]" * 200000, '{"a":' * 200000):
@@ -142,7 +200,9 @@ class Validator(unittest.TestCase):
             self.assertEqual(r.stderr, "error: el JSON tiene demasiados niveles anidados\n")
 
     def test_unknown_rules(self):
-        self.assertEqual(run(EX / "valido.sintetico.json", "--rules", "nope").returncode, 2)
+        for name in ("nope", "tablas-sispro"):
+            r = run(EX / "valido.sintetico.json", "--rules", name)
+            self.assertEqual((r.returncode, r.stderr), (2, f"error: no existen las reglas {name}; hay: res-948-2026, res-948-2026-v004\n"))
 
     def test_file_with_utf8_bom_is_read(self):
         r = run_text((EX / "valido.sintetico.json").read_text(encoding="utf-8"), encoding="utf-8-sig")
