@@ -1,4 +1,5 @@
 import json, os, re, shutil, subprocess, sys, tempfile, unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -82,6 +83,7 @@ class Validator(unittest.TestCase):
             ("RVC097", "recienNacidos", born, {"numConsultasCPrenatal": 16}, {"numConsultasCPrenatal": 15}),
             ("RVC040", "urgencias", stay, {"fechaEgreso": "2026-06-12 09:31"}, {"fechaEgreso": "2026-06-12 09:30"}),
             ("RVC041", "hospitalizacion", stay, {"fechaEgreso": "2026-06-10 15:29"}, {"fechaEgreso": "2026-06-10 15:30"}),
+            ("RVC041", "hospitalizacion", stay, {"fechaEgreso": "2026-06-10 09:30"}, {"fechaEgreso": "2026-06-10 15:30"}),  # it ends when it starts
         ]
         for section in ("urgencias", "hospitalizacion"):
             cases += [
@@ -763,6 +765,13 @@ class Validator(unittest.TestCase):
         once = out(codConsulta="8902")  # a wrong size is one error, not two
         self.assertEqual(once.count("codConsulta"), 1)
         self.assertNotIn("SISPRO", self.check({"consultas": [self.consulta(codConsulta="999999")]}, *FIRST))
+
+    def test_today_is_the_date_and_time_in_colombia(self):
+        """At 7 pm in Colombia it is already tomorrow in UTC, so the clock of a server cannot decide what is in the future."""
+        for minutes, future in ((30, True), (-30, False)):
+            when = datetime.now(timezone(timedelta(hours=-5))) + timedelta(minutes=minutes)
+            said = self.check({"consultas": [self.consulta(fechaInicioAtencion=when.strftime("%Y-%m-%d %H:%M"))]})
+            self.assertEqual("(RVC013)" in said, future, said)
 
     def test_v004_document_type_fits_the_age(self):  # RVC007, with the ages of field U04
         def out(kind, born):
