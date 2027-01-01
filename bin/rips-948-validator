@@ -181,6 +181,9 @@ def table_checks(doc, rules, failed):
                     warnings.append((where, f"el codigo esta sin habilitar en {copy}; puede ser rechazo"))
                 else:
                     errors.append((where, f"el codigo no esta en {copy}"))
+            elif code in codes[table].get(f"no en {section}", ()):  # it exists, but the table keeps it for other services
+                right = sorted(codes[table]["si"] - codes[table][f"no en {section}"])
+                errors.append((where, f"la tabla {table} de SISPRO no admite este codigo en {section}; admite {', '.join(right)}"))
     check(doc, "raiz", "$")
     for i, u in enumerate(doc["usuarios"]):
         check(u, "usuarios", f"$.usuarios[{i}]")
@@ -190,8 +193,9 @@ def table_checks(doc, rules, failed):
                 check(item, s, f"$.usuarios[{i}].servicios.{s}[{j}]")
     return errors, warnings
 
-def cross_check(item, kind, args, born, now):
-    """Return (field, message) for each cross rule of rules["cruces"] that item breaks. Values with an error of their own are skipped."""
+def cross_check(item, kind, args, born, now, paid):
+    """Return (field, message) for each cross rule of rules["cruces"] that item breaks. Values with an error of their own are skipped.
+    paid: another item of the user's orders carries the cuota moderadora (02), so here it can be 0."""
     at = {a: moment(item.get(a)) for a in args if isinstance(a, str)}
     whole = {a: item[a] for a in args if isinstance(a, str) and type(item.get(a)) in (int, Decimal)}
     whole = {a: int(n) for a, n in whole.items() if n == int(n)}  # 5000.0 and 5e3 are 5000
@@ -224,6 +228,10 @@ def cross_check(item, kind, args, born, now):
             yield first, f"no es {args[1]} por {args[2]}"
     elif kind == "obligatorio_con" and item.get(args[1]) == args[2] and first in item and item[first] in (None, ""):
         yield first, f"obligatorio cuando {args[1]} es {args[2]}"
+    elif kind == "debe_ser" and item.get(args[2]) in args[3] and item.get(first) not in (None, "", args[1]):
+        yield first, args[4]
+    elif kind == "pago" and whole.get(first) == 0 and item.get(args[1]) in args[2] and not (paid and item[args[1]] == "02"):
+        yield first, args[3]
     elif kind in ("distinto_del_primero", "sin_repetir"):
         for i, name in enumerate(args[1:], 1):
             for other in args[:1] if kind == "distinto_del_primero" else args[:i]:
@@ -233,16 +241,22 @@ def cross_check(item, kind, args, born, now):
 
 def cross_checks(doc, rules, now):
     """Return (errors, warnings) of the rules that compare values with each other or with today's date."""
-    found = {"R": [], "N": []}
+    found = {"R": [], "N": [], "A": []}
+    label = {"R": "", "N": ", notificacion", "A": "; puede ser rechazo"}
     users = [(f"$.usuarios[{i}]", u) for i, u in enumerate(doc["usuarios"]) if isinstance(u, dict)]
-    lists = [("usuarios", None, users)]
+    lists = [("usuarios", None, users, False)]
     for path, u in users:
         svc = u.get("servicios") if isinstance(u.get("servicios"), dict) else {}
+        orders = [x for s in ("procedimientos", "medicamentos", "otrosServicios") if isinstance(svc.get(s), list) for x in svc[s] if isinstance(x, dict)]
+        paid = any(x.get("conceptoRecaudo") == "02" and type(x.get("valorPagoModerador")) in (int, Decimal) and x["valorPagoModerador"] > 0 for x in orders)
         for s in SECTIONS:
             if isinstance(svc.get(s), list):
-                lists.append((s, moment(u.get("fechaNacimiento")), [(f"{path}.servicios.{s}[{i}]", x) for i, x in enumerate(svc[s]) if isinstance(x, dict)]))
-    for section, born, items in lists:
+                lists.append((s, moment(u.get("fechaNacimiento")), [(f"{path}.servicios.{s}[{i}]", x) for i, x in enumerate(svc[s]) if isinstance(x, dict)],
+                              paid and s != "consultas"))  # a visit has its own payment
+    for section, born, items, paid in lists:
         for rule, level, kind, *args in rules.get("cruces", {}).get(section, ()):
+            if kind == "pago" and doc.get("tipoNota") == "NC":  # in a credit note the payments are always 0
+                continue
             seen = {}
             for path, item in items:
                 if kind == "sin_repetidos":  # the same person twice, whatever the services
@@ -252,10 +266,10 @@ def cross_checks(doc, rules, now):
                     key = tuple(str(item.get(a)) for a in args)
                     hits = [(args[0], f"mismo codigo, fecha y hora que {seen[key]}")] if key in seen and item.get(args[0]) else []
                 else:
-                    key, hits = None, cross_check(item, kind, args, born, now)
+                    key, hits = None, cross_check(item, kind, args, born, now, paid)
                 seen.setdefault(key, path)
-                found[level] += [(f"{path}.{name}", f"{msg} ({rule}{', notificacion' if level == 'N' else ''})") for name, msg in hits]
-    return found["R"], found["N"]
+                found[level] += [(f"{path}.{name}", f"{msg} ({rule}{label[level]})") for name, msg in hits]
+    return found["R"], found["N"] + found["A"]
 
 def validate(doc, rules):
     """Return (errors, warnings), each a list of (path, message)."""
