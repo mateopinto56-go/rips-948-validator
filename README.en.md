@@ -68,7 +68,7 @@ $.usuarios[0].servicios.consultas[0].conceptoRecaudo: debe ser 05, no aplica, co
 
 | If in the record… | then… | Rule of the document |
 |---|---|---|
-| `conceptoRecaudo` is `02` ("cuota moderadora") or `03` (shared payment of a voluntary plan) | `valorPagoModerador` is 1 or more | RVC060, rejection |
+| `conceptoRecaudo` is `02` ("cuota moderadora") or `03` (shared payment of a voluntary plan) | `valorPagoModerador` is 1 or more | RVC060, rejection; not checked in `otrosServicios` |
 | `conceptoRecaudo` is `05` (does not apply) | `valorPagoModerador` is 0 | RVC061, rejection; in `otrosServicios`, field S14, warning |
 | `conceptoRecaudo` is `05` (does not apply) | `numFEVPagoModerador` is `null` | fields C20, P19, M22 and S15, warning |
 | the visit has `finalidadTecnologiaSalud` `11`, `12`, `14`, `19` to `25` or `27` | `conceptoRecaudo` is `05` | RVC084, rejection |
@@ -133,6 +133,7 @@ Summary of the resolution by a third party, in Spanish: <https://www.cerlatam.co
 - A code that is not in its table, or that the table does not accept in that service, is an error. For the tables other than CUPS that is this program's choice: the document says to look at the column of the service (fields C08, P10, R03, H02 and H05) and rejects content that does not correspond (RVG06), but does not name each case.
 - The columns by service were read on 31 December 2026. The [knowledge base](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/base-conocimiento-fevrips.zip) of the Ministry's help desk (questions 102, 106 and 107) confirms that the purposes marked "Consultas = NO" are not for consultations.
 - With a "cuota moderadora" (`02`) and a value of 0, the program says nothing if another procedure, medicine or other service of that user carries the value: the document asks for it in only one of the records of the order (P18, M21 and S14), and the RIPS does not say which records belong to the same order. Nor does it in a credit note (`NC`), where that value is always 0 (M21).
+- `RVC060` and `RVC061` name the fields C19, P18 and M21, not the one of `otrosServicios` (S14). That is why the first is not checked there, and the second gives a warning.
 - `RVC060` speaks of a "bono o vale de plan voluntario". The table `conceptoRecaudo` does not have that name; its only concept for voluntary plans is `03`, and that is how it is read here.
 - The consultation example in the document itself (page 42) has purpose `11` with a "cuota moderadora", which `RVC084` rejects. We follow the rule.
 - A CUPS code that is still in the table but switched off gives a warning, and the official validator may reject it.

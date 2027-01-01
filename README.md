@@ -70,7 +70,7 @@ $.usuarios[0].servicios.consultas[0].conceptoRecaudo: debe ser 05, no aplica, co
 
 | Si en el registro… | entonces… | Regla del documento |
 |---|---|---|
-| `conceptoRecaudo` es `02` (cuota moderadora) o `03` (pago compartido de un plan voluntario) | `valorPagoModerador` es 1 o más | RVC060, rechazo |
+| `conceptoRecaudo` es `02` (cuota moderadora) o `03` (pago compartido de un plan voluntario) | `valorPagoModerador` es 1 o más | RVC060, rechazo; en `otrosServicios` no se comprueba |
 | `conceptoRecaudo` es `05` (no aplica) | `valorPagoModerador` es 0 | RVC061, rechazo; en `otrosServicios`, campo S14, aviso |
 | `conceptoRecaudo` es `05` (no aplica) | `numFEVPagoModerador` es `null` | campos C20, P19, M22 y S15, aviso |
 | la consulta tiene `finalidadTecnologiaSalud` `11`, `12`, `14`, `19` a `25` o `27` | `conceptoRecaudo` es `05` | RVC084, rechazo |
@@ -141,6 +141,7 @@ Lo que cambia en este programa entre una y otra:
 - Un código que no está en su tabla, o que la tabla no admite en ese servicio, da error. Que lo sea en las tablas que no son CUPS es criterio de este programa: el documento manda mirar la columna del servicio (campos C08, P10, R03, H02 y H05) y rechaza el contenido que no corresponde (RVG06), pero no nombra cada caso.
 - Las columnas por servicio se leyeron el 31 de diciembre de 2026. La [base de conocimiento](https://www.minsalud.gov.co/sites/rid/Lists/BibliotecaDigital/RIDE/DE/OT/base-conocimiento-fevrips.zip) de la mesa de ayuda del Ministerio (preguntas 102, 106 y 107) confirma que las finalidades marcadas «Consultas = NO» no se usan en consultas.
 - Con cuota moderadora (`02`) y valor 0, el programa no dice nada si otro procedimiento, medicamento u otro servicio de ese usuario trae el valor: el documento pide ponerlo en uno solo de los registros de la orden (P18, M21 y S14), y el RIPS no dice cuáles son de la misma orden. Tampoco lo dice en una nota crédito (`NC`), donde ese valor va siempre en 0 (M21).
+- `RVC060` y `RVC061` nombran los campos C19, P18 y M21, no el de `otrosServicios` (S14). Por eso ahí no se comprueba la primera, y la segunda da un aviso.
 - `RVC060` habla de «bono o vale de plan voluntario». La tabla `conceptoRecaudo` no trae ese nombre; su único concepto de planes voluntarios es `03`, y así se lee aquí.
 - El ejemplo de consultas del propio documento (pág. 42) trae la finalidad `11` con cuota moderadora, y `RVC084` la rechaza. Aquí se sigue la regla.
 - Un código CUPS que sigue en la tabla sin habilitar da un aviso; el validador oficial puede rechazarlo.
